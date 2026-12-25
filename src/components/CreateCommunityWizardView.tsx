@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { api, ApiError, type CommunityTheme } from '../lib/api';
 import {
   ArrowRight,
   Globe,
@@ -82,6 +83,12 @@ export const CreateCommunityWizardView: React.FC<CreateCommunityWizardViewProps>
   // Publicação concluída modal
   const [isPublished, setIsPublished] = useState<boolean>(false);
 
+  // Envio para a API
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [submitError, setSubmitError] = useState<string>('');
+  const [needsLogin, setNeedsLogin] = useState<boolean>(false);
+  const [stepError, setStepError] = useState<string>('');
+
   // Manipular upload de capa
   const handleCoverUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -120,12 +127,59 @@ export const CreateCommunityWizardView: React.FC<CreateCommunityWizardViewProps>
     { num: 5, title: 'Revisão', subtitle: 'Confirme e publique' },
   ];
 
+  // A API usa 'direitos_humanos' e 'outros' (o ecrã usa 'direitos-humanos' e 'outro').
+  const temaParaApi: Record<CategoryId, CommunityTheme> = {
+    ambiente: 'ambiente',
+    tecnologia: 'tecnologia',
+    educacao: 'educacao',
+    'direitos-humanos': 'direitos_humanos',
+    saude: 'saude',
+    empreendedorismo: 'empreendedorismo',
+    cultura: 'cultura',
+    outro: 'outros',
+  };
+
+  const handlePublish = async () => {
+    setSubmitError('');
+    setNeedsLogin(false);
+    setIsSubmitting(true);
+    try {
+      const descricao = [description.trim(), mission.trim() ? `Missão: ${mission.trim()}` : '']
+        .filter(Boolean)
+        .join('\n\n');
+      await api.createCommunity({
+        nome: name.trim(),
+        tema: temaParaApi[category],
+        descricao,
+      });
+      setIsPublished(true);
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error ? err.message : 'Não foi possível criar a comunidade.'
+      );
+      if (err instanceof ApiError && err.status === 401) setNeedsLogin(true);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const handleNext = () => {
+    setStepError('');
+    if (currentStep === 1) {
+      if (name.trim().length < 2) {
+        setStepError('Escreve o nome da comunidade.');
+        return;
+      }
+      if (!description.trim()) {
+        setStepError('Escreve uma descrição curta da comunidade.');
+        return;
+      }
+    }
     if (currentStep < 5) {
       setCurrentStep(currentStep + 1);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } else {
-      setIsPublished(true);
+      void handlePublish();
     }
   };
 
@@ -739,6 +793,27 @@ export const CreateCommunityWizardView: React.FC<CreateCommunityWizardViewProps>
               </div>
             )}
 
+            {/* Erros de validação ou de envio */}
+            {stepError && (
+              <p className="text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-100 rounded-xl px-3.5 py-2.5">
+                {stepError}
+              </p>
+            )}
+            {submitError && (
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2 text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-100 rounded-xl px-3.5 py-2.5">
+                <span>{submitError}</span>
+                {needsLogin && onOpenAuth && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenAuth('login')}
+                    className="self-start sm:ml-auto px-3 py-1.5 rounded-lg bg-[#1455AC] text-white font-bold cursor-pointer"
+                  >
+                    Entrar
+                  </button>
+                )}
+              </div>
+            )}
+
             {/* Barra Inferior com Botões Cancelar e Continuar */}
             <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
               <button
@@ -752,9 +827,16 @@ export const CreateCommunityWizardView: React.FC<CreateCommunityWizardViewProps>
               <button
                 type="button"
                 onClick={handleNext}
-                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#1455AC] hover:bg-[#0F3B77] text-white text-xs font-bold shadow-xs transition-all cursor-pointer font-sans"
+                disabled={isSubmitting}
+                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#1455AC] hover:bg-[#0F3B77] disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs font-bold shadow-xs transition-all cursor-pointer font-sans"
               >
-                <span>{currentStep === 5 ? 'Publicar Comunidade' : 'Continuar'}</span>
+                <span>
+                  {currentStep === 5
+                    ? isSubmitting
+                      ? 'A publicar...'
+                      : 'Publicar Comunidade'
+                    : 'Continuar'}
+                </span>
                 <ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />
               </button>
             </div>
@@ -962,10 +1044,10 @@ export const CreateCommunityWizardView: React.FC<CreateCommunityWizardViewProps>
 
             <div className="font-sans">
               <h3 className="text-xl font-bold text-slate-900 dark:text-slate-50 font-sans">
-                Comunidade Criada com Sucesso!
+                Comunidade enviada!
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 dark:text-slate-500 mt-1 font-sans">
-                <strong>{name || 'Sua comunidade'}</strong> já está no ar. Convide pessoas, compartilhe publicações e lidere o impacto.
+                <strong>{name || 'Sua comunidade'}</strong> foi criada e aguarda aprovação de um moderador. Assim que for aprovada, fica visível para toda a comunidade.
               </p>
             </div>
 
@@ -978,7 +1060,7 @@ export const CreateCommunityWizardView: React.FC<CreateCommunityWizardViewProps>
                 }}
                 className="w-full py-2.5 rounded-xl bg-[#1455AC] hover:bg-[#0F3B77] text-white text-xs font-bold transition-all cursor-pointer shadow-xs font-sans"
               >
-                Ir para a Página da Comunidade
+                Ir para a Comunidade Global
               </button>
             </div>
           </div>

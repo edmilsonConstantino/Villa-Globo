@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="pt-MZ">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mercadinho — Roadmap do Backend</title>
+<style>
+  :root{
+    --verde:#16a34a; --verde-escuro:#15803d; --verde-claro:#dcfce7;
+    --ambar:#f59e0b; --ambar-claro:#fef3c7;
+    --azul:#2563eb; --azul-claro:#dbeafe;
+    --roxo:#7c3aed; --roxo-claro:#ede9fe;
+    --texto:#1e293b; --cinza:#64748b; --borda:#e2e8f0;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{
+    font-family:"Segoe UI",system-ui,-apple-system,sans-serif;
+    background:#f8fafc;color:var(--texto);padding:40px 24px 60px;
+  }
+  .wrap{max-width:1100px;margin:0 auto;}
+  h1{font-size:1.9rem;font-weight:800;text-align:center;}
+  .sub{text-align:center;color:var(--cinza);margin:8px 0 40px;font-size:1rem;}
+
+  /* fluxo vertical de fases */
+  .fase{
+    display:grid;grid-template-columns:120px 1fr;gap:20px;
+    margin-bottom:8px;position:relative;
+  }
+  .fase-col{
+    display:flex;flex-direction:column;align-items:center;
+  }
+  .fase-badge{
+    width:88px;height:88px;border-radius:50%;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    color:#fff;font-weight:800;box-shadow:0 4px 12px rgba(0,0,0,.12);flex-shrink:0;
+  }
+  .fase-badge span{font-size:1.8rem;line-height:1;}
+  .fase-badge small{font-size:.6rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;opacity:.85;}
+  .conector{
+    width:4px;flex:1;min-height:26px;border-radius:2px;margin:6px 0;
+  }
+  .cartao{
+    background:#fff;border:1px solid var(--borda);border-radius:14px;
+    padding:20px 24px;box-shadow:0 1px 4px rgba(0,0,0,.05);margin-bottom:34px;
+  }
+  .cartao h2{font-size:1.15rem;font-weight:700;margin-bottom:4px;}
+  .cartao .meta{font-size:.8rem;color:var(--cinza);margin-bottom:14px;}
+  .passos{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;}
+  .passo{
+    display:flex;gap:10px;align-items:flex-start;border-radius:10px;
+    padding:10px 12px;background:#f1f5f9;font-size:.92rem;line-height:1.45;
+  }
+  .passo .n{
+    flex-shrink:0;width:24px;height:24px;border-radius:50%;color:#fff;
+    display:grid;place-items:center;font-size:.75rem;font-weight:700;margin-top:1px;
+  }
+  .passo b{font-weight:700;}
+  .tag{
+    display:inline-block;font-size:.7rem;font-weight:700;letter-spacing:.05em;
+    text-transform:uppercase;border-radius:999px;padding:3px 10px;margin-left:10px;vertical-align:2px;
+  }
+
+  /* cores por fase */
+  .f1 .fase-badge{background:var(--verde);} .f1 .conector{background:var(--verde);} .f1 .passo .n{background:var(--verde);}
+  .f2 .fase-badge{background:var(--ambar);} .f2 .conector{background:var(--ambar);} .f2 .passo .n{background:var(--ambar);}
+  .f3 .fase-badge{background:var(--azul);}   .f3 .conector{background:var(--azul);}   .f3 .passo .n{background:var(--azul);}
+  .f4 .fase-badge{background:var(--roxo);}   .f4 .conector{background:var(--roxo);}   .f4 .passo .n{background:var(--roxo);}
+  .tag-f1{background:var(--verde-claro);color:var(--verde-escuro);}
+  .tag-f2{background:var(--ambar-claro);color:#b45309;}
+  .tag-f3{background:var(--azul-claro);color:#1d4ed8;}
+  .tag-f4{background:var(--roxo-claro);color:#6d28d9;}
+
+  /* seta de depêndencia */
+  .flecha{
+    display:flex;justify-content:center;margin:-24px 0 8px 120px;width:fit-content;
+    color:var(--cinza);font-size:.78rem;
+  }
+  .flecha .seta{font-size:1rem;color:var(--cinza);}
+
+  /* legenda final */
+  .resultado{
+    margin-top:48px;background:#0f172a;color:#f1f5f9;border-radius:16px;
+    padding:24px 28px;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;
+  }
+  .resultado div{font-size:.88rem;color:#94a3b8;line-height:1.5;}
+  .resultado b{display:block;color:#fff;font-size:1rem;margin-bottom:3px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🛠️ Mercadinho — Roadmap do Backend</h1>
+  <p class="sub">De API stub (Express com dados fixos) para backend persistente, seguro e testado · Fases sequenciais com dependências — a interface do cliente não muda nas Fases 1–2</p>
+
+  <!-- FASE 1 -->
+  <div class="fase f1">
+    <div class="fase-col">
+      <div class="fase-badge"><span>🧱</span><small>Fase 1</small></div>
+      <div class="conector"></div>
+    </div>
+    <div class="cartao">
+      <h2>Fundação: banco de dados + estrutura <span class="tag tag-f1">Fundacional</span></h2>
+      <p class="meta">Transforma o stub em sistema persistente — sem tocar em nada no cliente</p>
+      <div class="passos">
+        <div class="passo"><span class="n">1</span><span><b>Monorepo npm</b> — <code>client/</code> + <code>server/</code> como workspaces, `npm run dev` sobe os dois juntos (concurrently)</span></div>
+        <div class="passo"><span class="n">2</span><span><b>Prisma + SQLite</b> — modelos <b>Vendor, Category, Product, User, Review</b> extraídos do <code>types.ts</code></span></div>
+        <div class="passo"><span class="n">3</span><span><b>Seed</b> — os dados fake do <code>index.js</code> migram para <code>prisma/seed.ts</code>; servidor fica limpo, demo continua igual</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FASE 2 -->
+  <div class="fase f2">
+    <div class="fase-col">
+      <div class="fase-badge"><span>⚙️</span><small>Fase 2</small></div>
+      <div class="conector"></div>
+    </div>
+    <div class="cartao">
+      <h2>API real: CRUD + validação + segurança <span class="tag tag-f2">Depende da Fase 1</span></h2>
+      <p class="meta">Mesmas rotas, mesmos JSON — dados agora vindos do banco, com escrita e proteção</p>
+      <div class="passos">
+        <div class="passo"><span class="n">4</span><span><b>Leitura do banco</b> — /vendors com paginação, filtro por categoria e busca em SQL (substitui <code>filter()</code> em memória)</span></div>
+        <div class="passo"><span class="n">5</span><span><b>Stats calculadas</b> — <code>COUNT()</code> e agregações; buscas registradas em tabela própria</span></div>
+        <div class="passo"><span class="n">6</span><span><b>Zod + error handler central</b> — validação em toda entrada, erro sem stack trace</span></div>
+        <div class="passo"><span class="n">7</span><span><b>End. de escrita</b> — CRUD de vendedores e produtos; <code>POST /reviews</code> recalcula rating</span></div>
+        <div class="passo"><span class="n">8</span><span><b>Upload de fotos</b> — multer → tabela Product; acabam os <code>productImgs</code> hardcoded no cliente</span></div>
+        <div class="passo"><span class="n">9</span><span><b>Hardening</b> — helmet, rate-limit, CORS restrito ao origem do Vite</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FASE 3 -->
+  <div class="fase f3">
+    <div class="fase-col">
+      <div class="fase-badge"><span>🔐</span><small>Fase 3</small></div>
+      <div class="conector"></div>
+    </div>
+    <div class="cartao">
+      <h2>Auth e regras de negócio <span class="tag tag-f3">Depende da Fase 2</span></h2>
+      <p class="meta">Quem pode escrever, o que é público, e onde os vendedores estão no mapa</p>
+      <div class="passos">
+        <div class="passo"><span class="n">10</span><span><b>JWT em cookie HttpOnly</b> — login vendedor/admin, middleware <code>requireRole()</code>, telefone como identificador único</span></div>
+        <div class="passo"><span class="n">11</span><span><b>Fluxo de aprovação</b> — vendedor novo → <code>pendente</code> → admin aprova → publicado (regra de confiança do plano)</span></div>
+        <div class="passo"><span class="n">12</span><span><b>Geolocalização real</b> — lat/lng no Vendor, pins do mapa via <code>?lat=&lng=&radius=</code> (Haversine) — substitui os pins estáticos do <code>MapSection</code></span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FASE 4 -->
+  <div class="fase f4">
+    <div class="fase-col">
+      <div class="fase-badge"><span>🚀</span><small>Fase 4</small></div>
+      <div class="conector"></div>
+    </div>
+    <div class="cartao">
+      <h2>Qualidade e deploy <span class="tag tag-f4">Todo o resto pronto</span></h2>
+      <p class="meta">Confiança para evoluir sem quebrar, e o sistema no ar</p>
+      <div class="passos">
+        <div class="passo"><span class="n">13</span><span><b>Testes supertest</b> — cada rota: 200 / 404 / 401 / 422, com fixtures de banco em memória</span></div>
+        <div class="passo"><span class="n">14</span><span><b>.env centralizado</b> — <code>DATABASE_URL</code>, <code>JWT_SECRET</code>, <code>PORT</code> fora do código</span></div>
+        <div class="passo"><span class="n">15</span><span><b>Deploy</b> — front estático + Worker (D1/R2) aqui mesmo, ou VPS Node + PostgreSQL</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="resultado">
+    <div><b>✅ Estado inicial</b>4 vendedores fixos em memória, sem auth, sem validação, sem testes</div>
+    <div><b>🎯 Estado final</b>Dados persistentes, CRUD protegido por roles, upload, geolocalização, testes e deploy</div>
+    <div><b>🧩 Front-end</b>Não muda nas Fases 1–2: mesmas rotas <code>/api/*</code>, mesmo formato de resposta</div>
+    <div><b>🥇 Maior alavanca</b>Fases 1–2: ganho imediato (persistência + busca real) com risco mínimo</div>
+  </div>
+</div>
+</body>
+</html>

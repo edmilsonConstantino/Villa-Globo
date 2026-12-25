@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Heart,
-  TrendingUp,
   BarChart3,
   Clock,
   Star,
@@ -18,7 +17,7 @@ import {
   Handshake,
 } from 'lucide-react';
 import { CountryData } from '../types';
-import { COUNTRIES_DATA } from '../data/countriesData';
+import { useCountryList } from '../lib/countryList';
 import { LineChart } from './admin/MiniCharts';
 
 interface FeaturedCountriesSectionProps {
@@ -29,47 +28,14 @@ interface FeaturedCountriesSectionProps {
   onOpenAiAssistant: () => void;
 }
 
-type CountryStatus = 'Ativo' | 'Em crescimento' | 'Novo' | 'Mapeamento';
-
-const STATUS_CHIP: Record<CountryStatus, string> = {
-  'Ativo': 'bg-emerald-500 text-white',
-  'Em crescimento': 'bg-[#1455AC] text-white',
-  'Novo': 'bg-amber-500 text-white',
-  'Mapeamento': 'bg-slate-500 text-white',
-};
+// Países que a secção mostra primeiro: escolha por código ISO2, números vêm da API.
+const FEATURED_CODES = ['PT', 'ES', 'BR', 'AO', 'CV', 'MZ', 'JP', 'DE'];
 
 const FILTERS: { id: string; label: string }[] = [
   { id: 'todos', label: 'Todos' },
-  { id: 'Ativo', label: 'Mais ativos' },
-  { id: 'Novo', label: 'Novos' },
-  { id: 'Em crescimento', label: 'Em crescimento' },
-  { id: 'Mapeamento', label: 'Mapeamento' },
+  { id: 'com-atividade', label: 'Com atividade' },
+  { id: 'sem-atividade', label: 'Sem atividade' },
 ];
-
-// Metadados dos cards (estrutura da referência: iniciativas, tendência, projetos, comunidades)
-const countryCardMeta: Record<
-  string,
-  {
-    status: CountryStatus;
-    initiatives: number;
-    trend: string;
-    projects: number;
-    communities: number;
-  }
-> = {
-  portugal: { status: 'Ativo', initiatives: 1284, trend: '+18%', projects: 74, communities: 18 },
-  espanha: { status: 'Em crescimento', initiatives: 892, trend: '+12%', projects: 60, communities: 14 },
-  quenia: { status: 'Novo', initiatives: 756, trend: '+15%', projects: 33, communities: 8 },
-  brasil: { status: 'Ativo', initiatives: 1542, trend: '+21%', projects: 96, communities: 24 },
-  alemanha: { status: 'Mapeamento', initiatives: 598, trend: '+8%', projects: 48, communities: 12 },
-  japao: { status: 'Em crescimento', initiatives: 867, trend: '+11%', projects: 52, communities: 15 },
-  angola: { status: 'Mapeamento', initiatives: 634, trend: '+9%', projects: 39, communities: 11 },
-  'cabo-verde': { status: 'Em crescimento', initiatives: 437, trend: '+10%', projects: 26, communities: 9 },
-};
-
-const featuredCountries = COUNTRIES_DATA.filter((c) =>
-  ['portugal', 'espanha', 'quenia', 'brasil', 'alemanha', 'japao', 'angola', 'cabo-verde'].includes(c.id)
-);
 
 // Formata números com separador de milhares (1.284), igual à referência
 const formatNumber = (n: number) => n.toLocaleString('de-DE');
@@ -120,30 +86,39 @@ export const FeaturedCountriesSection: React.FC<FeaturedCountriesSectionProps> =
 }) => {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [activeFilter, setActiveFilter] = useState('todos');
-  const [sortBy, setSortBy] = useState('mais-ativos');
+  const [sortBy, setSortBy] = useState('mais-projetos');
   const [liked, setLiked] = useState<Record<string, boolean>>({});
   const [isCarouselPaused, setIsCarouselPaused] = useState(false);
+
+  // Países da API (null enquanto não chegam).
+  const countryList = useCountryList();
+
+  const featuredCountries = useMemo(() => {
+    const byCode = new Map((countryList ?? []).map((country) => [country.code, country]));
+    return FEATURED_CODES.map((code) => byCode.get(code)).filter(
+      (country): country is CountryData => !!country
+    );
+  }, [countryList]);
 
   const visibleCountries = useMemo(() => {
     let list = [...featuredCountries];
     if (activeFilter !== 'todos') {
-      list = list.filter((c) => countryCardMeta[c.id]?.status === activeFilter);
+      const querAtividade = activeFilter === 'com-atividade';
+      list = list.filter((c) => (c.status !== 'inactive') === querAtividade);
     }
     switch (sortBy) {
-      case 'mais-iniciativas':
-        list.sort((a, b) => (countryCardMeta[b.id]?.initiatives ?? 0) - (countryCardMeta[a.id]?.initiatives ?? 0));
+      case 'mais-comunidades':
+        list.sort((a, b) => b.communitiesCount - a.communitiesCount);
         break;
       case 'az':
         list.sort((a, b) => a.name.localeCompare(b.name, 'pt'));
         break;
-      case 'recentes':
-        list.reverse();
-        break;
       default:
+        list.sort((a, b) => b.projectsCount - a.projectsCount);
         break;
     }
     return list;
-  }, [activeFilter, sortBy]);
+  }, [activeFilter, sortBy, featuredCountries]);
 
   // Mini carrossel automático: avança suavemente card a card e volta ao início ao chegar ao fim
   useEffect(() => {
@@ -198,9 +173,8 @@ export const FeaturedCountriesSection: React.FC<FeaturedCountriesSectionProps> =
                 onChange={(e) => setSortBy(e.target.value)}
                 className="text-xs font-semibold text-slate-700 dark:text-slate-200 bg-transparent focus:outline-none cursor-pointer"
               >
-                <option value="mais-ativos">Mais ativos</option>
-                <option value="mais-iniciativas">Mais iniciativas</option>
-                <option value="recentes">Mais recentes</option>
+                <option value="mais-projetos">Mais projetos</option>
+                <option value="mais-comunidades">Mais comunidades</option>
                 <option value="az">A–Z</option>
               </select>
             </label>
@@ -248,8 +222,8 @@ export const FeaturedCountriesSection: React.FC<FeaturedCountriesSectionProps> =
             className="flex items-stretch gap-4 overflow-x-auto pb-2 pt-1 px-5 sm:px-6 scroll-smooth no-scrollbar [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden snap-x snap-proximity"
           >
             {visibleCountries.map((country) => {
-              const meta = countryCardMeta[country.id];
               const isLiked = !!liked[country.id];
+              const comAtividade = country.status !== 'inactive';
 
               return (
                 <div
@@ -264,13 +238,16 @@ export const FeaturedCountriesSection: React.FC<FeaturedCountriesSectionProps> =
                       src={country.imageUrl}
                       alt={`Imagem de ${country.name}`}
                       referrerPolicy="no-referrer"
-                      className="w-full h-32 object-cover group-hover:scale-102 transition-transform duration-300"
+                      style={{ objectFit: country.imageFit ?? 'cover' }}
+                      className="w-full h-32 group-hover:scale-102 transition-transform duration-300"
                       loading="lazy"
                     />
                     <span
-                      className={`absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-semibold shadow-2xs ${STATUS_CHIP[meta.status]}`}
+                      className={`absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-semibold shadow-2xs ${
+                        comAtividade ? 'bg-emerald-500 text-white' : 'bg-slate-500 text-white'
+                      }`}
                     >
-                      {meta.status}
+                      {comAtividade ? 'Com atividade' : 'Sem atividade'}
                     </span>
                     <button
                       type="button"
@@ -301,32 +278,24 @@ export const FeaturedCountriesSection: React.FC<FeaturedCountriesSectionProps> =
 
                     <div className="flex items-baseline gap-1.5">
                       <span className="text-xl font-black text-[#1455AC] tracking-tight tabular-nums leading-none">
-                        {formatNumber(meta.initiatives)}
+                        {formatNumber(country.projectsCount)}
                       </span>
                     </div>
                     <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-1">
-                      iniciativas ativas
+                      projetos ativos
                     </span>
 
-                    <div className="flex items-center gap-1 mt-1.5">
-                      <TrendingUp className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" strokeWidth={2} />
-                      <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
-                        {meta.trend}
-                      </span>
-                      <span className="text-[11px] text-slate-400 dark:text-slate-500">este mês</span>
-                    </div>
-
-                    {/* Rodapé: projetos e comunidades */}
+                    {/* Rodapé: comunidades e cidadãos */}
                     <div className="flex items-center gap-3 mt-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400">
                       <span className="inline-flex items-center gap-1 font-medium">
                         <FolderKanban className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
-                        <span className="tabular-nums font-semibold text-slate-600 dark:text-slate-300">{meta.projects}</span>
-                        projetos
+                        <span className="tabular-nums font-semibold text-slate-600 dark:text-slate-300">{country.communitiesCount}</span>
+                        comunidades
                       </span>
                       <span className="inline-flex items-center gap-1 font-medium">
                         <Users className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
-                        <span className="tabular-nums font-semibold text-slate-600 dark:text-slate-300">{meta.communities}</span>
-                        comunidades
+                        <span className="tabular-nums font-semibold text-slate-600 dark:text-slate-300">{country.citizensCount}</span>
+                        cidadãos
                       </span>
                     </div>
 
@@ -350,7 +319,7 @@ export const FeaturedCountriesSection: React.FC<FeaturedCountriesSectionProps> =
 
             {visibleCountries.length === 0 && (
               <div className="py-10 px-6 text-sm text-slate-400 dark:text-slate-500 w-full text-center">
-                Nenhum país neste filtro de momento.
+                {countryList === null ? 'A carregar países...' : 'Nenhum país neste filtro de momento.'}
               </div>
             )}
           </div>

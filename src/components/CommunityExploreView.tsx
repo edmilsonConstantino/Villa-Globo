@@ -36,6 +36,18 @@ import {
   Languages,
 } from 'lucide-react';
 import { BreadcrumbItem } from './Topbar';
+import { api, ApiError, type Community, type CommunityActivity } from '../lib/api';
+
+const TEMA_LABEL: Record<string, string> = {
+  ambiente: 'Ambiente',
+  educacao: 'Educação',
+  cultura: 'Cultura',
+  tecnologia: 'Tecnologia',
+  saude: 'Saúde',
+  direitos_humanos: 'Direitos Humanos',
+  empreendedorismo: 'Empreendedorismo',
+  outros: 'Outros',
+};
 
 export interface CommunityExploreViewProps {
   onNavigateToTab?: (tabId: string) => void;
@@ -45,8 +57,17 @@ export interface CommunityExploreViewProps {
   onOpenAiAssistant?: () => void;
   onOpenMobileMenu?: () => void;
   onOpenCreateCommunity?: () => void;
+  canModerate?: boolean;
   onBreadcrumbChange?: (items: BreadcrumbItem[]) => void;
 }
+
+const ATIVIDADE_LABEL: Record<CommunityActivity['tipo'], string> = {
+  criada: 'criou a comunidade',
+  entrou: 'juntou-se à comunidade',
+  saiu: 'saiu da comunidade',
+  aprovada: 'aprovou a comunidade',
+  rejeitada: 'rejeitou a comunidade',
+};
 
 // Carousel featured community interface
 interface FeaturedCommunitySlide {
@@ -461,6 +482,7 @@ export const CommunityExploreView: React.FC<CommunityExploreViewProps> = ({
   onOpenAiAssistant,
   onOpenMobileMenu,
   onOpenCreateCommunity,
+  canModerate = false,
   onBreadcrumbChange,
 }) => {
   // Category Pill Filter
@@ -531,6 +553,107 @@ export const CommunityExploreView: React.FC<CommunityExploreViewProps> = ({
   // Joined Communities tracking
   const [joinedCommunities, setJoinedCommunities] = useState<Set<string>>(new Set(['det-1']));
   const [detailModalItem, setDetailModalItem] = useState<DetailedCommunityRow | null>(null);
+
+  // Comunidades reais criadas na API (publicadas)
+  const [apiCommunities, setApiCommunities] = useState<Community[]>([]);
+  const [apiStatus, setApiStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [apiError, setApiError] = useState('');
+  const [busyCommunityId, setBusyCommunityId] = useState<string | null>(null);
+
+  // Histórico de atividades (por comunidade aberta)
+  const [activityFor, setActivityFor] = useState<string | null>(null);
+  const [activities, setActivities] = useState<Record<string, CommunityActivity[]>>({});
+  const [activityLoading, setActivityLoading] = useState<string | null>(null);
+
+  // Moderação (só moderador ou gestor)
+  const [pendingCommunities, setPendingCommunities] = useState<Community[]>([]);
+  const [pendingStatus, setPendingStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  const [modBusyId, setModBusyId] = useState<string | null>(null);
+  const [modError, setModError] = useState('');
+
+  const loadApiCommunities = useCallback(() => {
+    api
+      .communities()
+      .then(({ data }) => {
+        setApiCommunities(data);
+        setApiStatus('ready');
+      })
+      .catch(() => setApiStatus('error'));
+  }, []);
+
+  useEffect(() => {
+    loadApiCommunities();
+  }, [loadApiCommunities]);
+
+  const loadPendingCommunities = useCallback(() => {
+    if (!canModerate) return;
+    setPendingStatus('loading');
+    api
+      .communities({ estado: 'pendente' })
+      .then(({ data }) => {
+        setPendingCommunities(data);
+        setPendingStatus('ready');
+      })
+      .catch(() => setPendingStatus('error'));
+  }, [canModerate]);
+
+  useEffect(() => {
+    loadPendingCommunities();
+  }, [loadPendingCommunities]);
+
+  const handleModerate = async (id: string, acao: 'approve' | 'reject') => {
+    setModError('');
+    setModBusyId(id);
+    try {
+      if (acao === 'approve') await api.approveCommunity(id);
+      else await api.rejectCommunity(id);
+      loadPendingCommunities();
+      loadApiCommunities();
+    } catch (err) {
+      setModError(err instanceof Error ? err.message : 'Não foi possível moderar a comunidade.');
+    } finally {
+      setModBusyId(null);
+    }
+  };
+
+  const toggleActivities = async (id: string) => {
+    if (activityFor === id) {
+      setActivityFor(null);
+      return;
+    }
+    setActivityFor(id);
+    if (activities[id]) return;
+    setActivityLoading(id);
+    try {
+      const { data } = await api.communityActivities(id);
+      setActivities((prev) => ({ ...prev, [id]: data }));
+    } catch {
+      setActivities((prev) => ({ ...prev, [id]: [] }));
+    } finally {
+      setActivityLoading(null);
+    }
+  };
+
+  const handleApiJoin = async (item: Community) => {
+    setApiError('');
+    setBusyCommunityId(item.id);
+    try {
+      if (item.sou_membro) {
+        await api.leaveCommunity(item.id);
+      } else {
+        await api.joinCommunity({ communityId: item.id });
+      }
+      loadApiCommunities();
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        onOpenAuth?.('login');
+        return;
+      }
+      setApiError(err instanceof Error ? err.message : 'Não foi possível atualizar a comunidade.');
+    } finally {
+      setBusyCommunityId(null);
+    }
+  };
 
   const handleClearFilters = () => {
     setCommunityType('Todas');
@@ -719,6 +842,167 @@ export const CommunityExploreView: React.FC<CommunityExploreViewProps> = ({
             )}
           </div>
         </nav>
+
+        {/* 2.0 Moderação de comunidades (só moderador ou gestor) */}
+        {canModerate && (
+          <section id="moderacao-comunidades" className="bg-amber-50/60 dark:bg-slate-900 rounded-2xl border border-amber-200/80 dark:border-slate-700 p-4 sm:p-5 shadow-2xs flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-3 border-b border-amber-200/60 dark:border-slate-800 pb-2.5">
+              <h2 className="text-sm font-bold text-[#0F172A] dark:text-slate-50 flex items-center gap-2">
+                <Shield className="w-4 h-4 text-amber-600" />
+                Moderação de comunidades
+              </h2>
+              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                {pendingCommunities.length} {pendingCommunities.length === 1 ? 'pendente' : 'pendentes'}
+              </span>
+            </div>
+
+            {modError && <p className="text-xs font-semibold text-rose-600">{modError}</p>}
+
+            {pendingStatus === 'loading' && (
+              <p className="text-xs text-slate-500 dark:text-slate-400">A carregar pedidos...</p>
+            )}
+            {pendingStatus === 'error' && (
+              <p className="text-xs text-rose-600">Não foi possível carregar as comunidades pendentes.</p>
+            )}
+            {pendingStatus === 'ready' && pendingCommunities.length === 0 && (
+              <p className="text-xs text-slate-500 dark:text-slate-400">Não há comunidades pendentes.</p>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {pendingCommunities.map((item) => {
+                const isBusy = modBusyId === item.id;
+                return (
+                  <article
+                    key={item.id}
+                    className="rounded-xl border border-amber-200/70 dark:border-slate-700 bg-white dark:bg-slate-900 p-3.5 flex items-start justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <h3 className="text-xs sm:text-sm font-bold text-[#0F172A] dark:text-slate-50 truncate">
+                        {item.nome}
+                      </h3>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                        {TEMA_LABEL[item.tema] ?? item.tema}
+                        {` • por ${item.criador_nome}`}
+                        {item.pais_nome ? ` • ${item.pais_nome}` : ' • Global'}
+                      </p>
+                      {item.descricao && (
+                        <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 line-clamp-2">
+                          {item.descricao}
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex flex-col gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleModerate(item.id, 'approve')}
+                        disabled={isBusy}
+                        className="px-3 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                      >
+                        Aprovar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleModerate(item.id, 'reject')}
+                        disabled={isBusy}
+                        className="px-3 py-1.5 rounded-lg text-[11px] font-bold bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                      >
+                        Rejeitar
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {/* 2.1 Comunidades reais criadas na plataforma (vêm da API) */}
+        {apiStatus === 'ready' && apiCommunities.length > 0 && (
+          <section id="comunidades-plataforma" className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-700 p-4 sm:p-5 shadow-2xs flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-2.5">
+              <h2 className="text-sm font-bold text-[#0F172A] dark:text-slate-50 flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-[#1455AC]" />
+                Comunidades na plataforma
+              </h2>
+              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                {apiCommunities.length} {apiCommunities.length === 1 ? 'comunidade' : 'comunidades'}
+              </span>
+            </div>
+
+            {apiError && (
+              <p className="text-xs font-semibold text-rose-600">{apiError}</p>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {apiCommunities.map((item) => {
+                const isJoined = item.sou_membro === 1;
+                const isBusy = busyCommunityId === item.id;
+                return (
+                  <article
+                    key={item.id}
+                    className="rounded-xl border border-slate-200 dark:border-slate-700 p-3.5 flex items-start justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <h3 className="text-xs sm:text-sm font-bold text-[#0F172A] dark:text-slate-50 truncate">
+                        {item.nome}
+                      </h3>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                        {TEMA_LABEL[item.tema] ?? item.tema}
+                        {item.pais_nome ? ` • ${item.pais_nome}` : ' • Global'}
+                        {` • ${item.membros} ${item.membros === 1 ? 'membro' : 'membros'}`}
+                      </p>
+                      {item.descricao && (
+                        <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 line-clamp-2">
+                          {item.descricao}
+                        </p>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => toggleActivities(item.id)}
+                        className="mt-1.5 text-[11px] font-semibold text-[#1455AC] hover:underline cursor-pointer"
+                      >
+                        {activityFor === item.id ? 'Ocultar atividade' : 'Ver atividade'}
+                      </button>
+                      {activityFor === item.id && (
+                        <div className="mt-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700 p-2.5 max-h-36 overflow-y-auto">
+                          {activityLoading === item.id ? (
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">A carregar atividade...</p>
+                          ) : (activities[item.id]?.length ?? 0) === 0 ? (
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">Sem atividade registada.</p>
+                          ) : (
+                            <ul className="flex flex-col gap-1">
+                              {(activities[item.id] ?? []).map((act) => (
+                                <li key={act.id} className="text-[11px] text-slate-600 dark:text-slate-400">
+                                  <strong className="text-slate-800 dark:text-slate-200">
+                                    {act.perfil_nome ?? 'Sistema'}
+                                  </strong>{' '}
+                                  {ATIVIDADE_LABEL[act.tipo] ?? act.tipo}
+                                  <span className="text-slate-400 dark:text-slate-500"> • {act.criado_em}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleApiJoin(item)}
+                      disabled={isBusy}
+                      className={`px-3.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap disabled:opacity-60 disabled:cursor-not-allowed ${
+                        isJoined
+                          ? 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-200'
+                          : 'bg-[#1455AC] text-white hover:bg-[#0F448A]'
+                      }`}
+                    >
+                      {isBusy ? '...' : isJoined ? 'Sair' : 'Juntar-se'}
+                    </button>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         {/* 3. Grid Principal de Três Colunas (Filtros | Conteúdo Central | Tendências & Atividade) */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">

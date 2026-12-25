@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ImpactoGlobalView } from './ImpactoGlobalView';
 import { MainImpactGlobalView } from './MainImpactGlobalView';
 import { EnvironmentImpactView, EnvironmentImpactViewProps } from './EnvironmentImpactView';
 import { HealthImpactView } from './HealthImpactView';

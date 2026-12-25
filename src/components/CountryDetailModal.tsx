@@ -1,21 +1,56 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { X, Globe, Users, FolderKanban, CheckCircle2, Heart, Share2, ArrowRight } from 'lucide-react';
 import { CountryData } from '../types';
+import { useTerritoryStats } from '../lib/territories';
+import { api, ApiError } from '../lib/api';
 
 interface CountryDetailModalProps {
   isOpen: boolean;
   country: CountryData | null;
   onClose: () => void;
-  onJoinCommunity?: (countryName: string) => void;
+  onOpenAuth?: (mode: 'login' | 'register') => void;
 }
 
 export const CountryDetailModal: React.FC<CountryDetailModalProps> = ({
   isOpen,
   country,
   onClose,
-  onJoinCommunity,
+  onOpenAuth,
 }) => {
+  const stats = useTerritoryStats(country?.code);
+  const [joinStatus, setJoinStatus] = useState<'idle' | 'loading' | 'done'>('idle');
+  const [joinError, setJoinError] = useState('');
+
+  // Limpa o estado do botão ao abrir outro país.
+  useEffect(() => {
+    setJoinStatus('idle');
+    setJoinError('');
+  }, [isOpen, country?.code]);
+
   if (!isOpen || !country) return null;
+
+  const handleJoin = async () => {
+    setJoinError('');
+    setJoinStatus('loading');
+    try {
+      await api.joinCommunity({ countryCode: country.code });
+      setJoinStatus('done');
+    } catch (err) {
+      setJoinStatus('idle');
+      if (err instanceof ApiError && err.status === 401) {
+        onOpenAuth?.('login');
+        return;
+      }
+      setJoinError(
+        err instanceof Error ? err.message : 'Não foi possível aderir à comunidade.'
+      );
+    }
+  };
+
+  // Números do banco; enquanto a API não responde fica o número do ficheiro estático.
+  const projetos = stats ? stats.projetos : country.projectsCount;
+  const comunidades = stats ? stats.comunidades : country.communitiesCount;
+  const cidadaos = stats ? stats.cidadaos : country.citizensCount;
 
   return (
     <div
@@ -78,7 +113,7 @@ export const CountryDetailModal: React.FC<CountryDetailModalProps> = ({
                 <FolderKanban className="w-3.5 h-3.5 text-[#1455AC]" /> Projetos
               </p>
               <p className="text-lg font-black text-slate-900 dark:text-slate-50 mt-0.5">
-                {country.projectsCount.toLocaleString('pt-PT')}
+                {projetos.toLocaleString('pt-PT')}
               </p>
             </div>
             <div className="text-center border-x border-slate-200 dark:border-slate-700">
@@ -86,7 +121,7 @@ export const CountryDetailModal: React.FC<CountryDetailModalProps> = ({
                 <Users className="w-3.5 h-3.5 text-[#f58300]" /> Comunidades
               </p>
               <p className="text-lg font-black text-slate-900 dark:text-slate-50 mt-0.5">
-                {country.communitiesCount.toLocaleString('pt-PT')}
+                {comunidades.toLocaleString('pt-PT')}
               </p>
             </div>
             <div className="text-center">
@@ -94,10 +129,14 @@ export const CountryDetailModal: React.FC<CountryDetailModalProps> = ({
                 <Globe className="w-3.5 h-3.5 text-[#1455AC]" /> Cidadãos
               </p>
               <p className="text-lg font-black text-slate-900 dark:text-slate-50 mt-0.5">
-                {country.citizensCount.toLocaleString('pt-PT')}
+                {cidadaos.toLocaleString('pt-PT')}
               </p>
             </div>
           </div>
+
+          <p className="text-[10px] text-slate-400 dark:text-slate-500 -mt-3">
+            Números do banco de dados da VILA.
+          </p>
 
           {/* Active Initiatives */}
           <div>
@@ -127,14 +166,22 @@ export const CountryDetailModal: React.FC<CountryDetailModalProps> = ({
           {/* Action Buttons */}
           <div className="flex flex-col sm:flex-row items-center gap-3 pt-2">
             <button
-              onClick={() => {
-                if (onJoinCommunity) onJoinCommunity(country.name);
-                onClose();
-              }}
-              className="w-full sm:flex-1 py-2.5 px-4 rounded-xl bg-[#1455AC] hover:bg-[#0F448A] text-white font-bold text-xs sm:text-sm shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer"
+              onClick={handleJoin}
+              disabled={joinStatus !== 'idle'}
+              className="w-full sm:flex-1 py-2.5 px-4 rounded-xl bg-[#1455AC] hover:bg-[#0F448A] disabled:opacity-70 disabled:cursor-not-allowed text-white font-bold text-xs sm:text-sm shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer"
             >
-              <span>Aderir à Comunidade de {country.name}</span>
-              <ArrowRight className="w-4 h-4" />
+              <span>
+                {joinStatus === 'loading'
+                  ? 'A aderir...'
+                  : joinStatus === 'done'
+                  ? `Já és membro da Comunidade de ${country.name}`
+                  : `Aderir à Comunidade de ${country.name}`}
+              </span>
+              {joinStatus === 'done' ? (
+                <CheckCircle2 className="w-4 h-4" />
+              ) : (
+                <ArrowRight className="w-4 h-4" />
+              )}
             </button>
             <button
               onClick={() => {
@@ -146,6 +193,10 @@ export const CountryDetailModal: React.FC<CountryDetailModalProps> = ({
               <span>Partilhar</span>
             </button>
           </div>
+
+          {joinError && (
+            <p className="text-xs font-semibold text-rose-600 text-center">{joinError}</p>
+          )}
         </div>
       </div>
     </div>

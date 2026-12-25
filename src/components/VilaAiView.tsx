@@ -4,29 +4,20 @@ import {
   Send,
   Bot,
   User,
-  Globe,
-  Compass,
-  ArrowRight,
   RefreshCw,
-  Lightbulb,
-  Search,
-  MessageSquare,
-  ShieldCheck,
-  Zap,
-  TrendingUp,
-  Leaf,
-  GraduationCap,
-  HeartPulse,
-  Scale,
-  Palette,
-  Cpu,
-  Rocket,
-  ChevronRight,
   ExternalLink,
   Copy,
   Check,
+  ShieldCheck,
+  Compass,
+  Globe,
+  Leaf,
+  MapPin,
+  Search,
+  LogIn,
 } from 'lucide-react';
 import { BreadcrumbItem } from './Topbar';
+import { api, ApiError, TEMA_LABEL, type AiSource } from '../lib/api';
 
 export interface VilaAiViewProps {
   onNavigateToTab?: (tabId: string) => void;
@@ -39,63 +30,92 @@ interface ChatMessage {
   sender: 'ai' | 'user';
   text: string;
   time: string;
+  sources?: AiSource[];
   suggestions?: string[];
-  categoryBadge?: string;
-  categoryColor?: string;
 }
 
 const SAMPLE_PROMPTS = [
   {
-    icon: Leaf,
-    title: 'Projetos de Clima & Oceanos',
-    prompt: 'Quais são os projetos ativos de conservação marinha e limpeza costeira no Atlântico?',
-    category: 'Ambiente',
+    icon: MapPin,
+    title: 'Lisboa',
+    prompt: 'O que posso fazer em Lisboa?',
+    category: 'Território',
     color: 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/20',
   },
   {
-    icon: Rocket,
-    title: 'Financiamento de Startups',
-    prompt: 'Como posso submeter uma proposta para aceleradoras de impacto socioambiental na VILA?',
-    category: 'Empreendedorismo',
+    icon: Globe,
+    title: 'Portugal',
+    prompt: 'Que comunidades existem em Portugal?',
+    category: 'Comunidades',
+    color: 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 border-blue-200 dark:border-blue-500/20',
+  },
+  {
+    icon: Leaf,
+    title: 'Ambiente no Brasil',
+    prompt: 'Projetos de ambiente no Brasil',
+    category: 'Ambiente',
+    color: 'text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-500/10 border-teal-200 dark:border-teal-500/20',
+  },
+  {
+    icon: Sparkles,
+    title: 'Criar comunidade',
+    prompt: 'Como criar uma comunidade na VILA?',
+    category: 'Ajuda',
     color: 'text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-500/10 border-purple-200 dark:border-purple-500/20',
   },
-  {
-    icon: Cpu,
-    title: 'IA Ética & Cívica',
-    prompt: 'Mostre iniciativas de código aberto focadas em resolver desafios ecológicos com tecnologia.',
-    category: 'Tecnologia',
-    color: 'text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/10 border-indigo-200 dark:border-indigo-500/20',
-  },
-  {
-    icon: HeartPulse,
-    title: 'Saúde Primária Comunitária',
-    prompt: 'Onde encontrar grupos de voluntariado médico e apoio psicológico comunitário?',
-    category: 'Saúde',
-    color: 'text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/20',
-  },
 ];
+
+const WELCOME_MESSAGE: ChatMessage = {
+  id: 'msg-welcome',
+  sender: 'ai',
+  text: 'Olá! Sou a VILA AI. Pergunta-me sobre projetos e comunidades publicados na VILA. Respondo com os dados do banco e cito cada resultado com um link.',
+  time: 'Agora',
+  suggestions: [
+    'O que posso fazer em Lisboa?',
+    'Que comunidades existem em Portugal?',
+    'Como criar uma comunidade na VILA?',
+  ],
+};
+
+export const AiSources: React.FC<{ sources: AiSource[] }> = ({ sources }) => {
+  if (sources.length === 0) return null;
+
+  return (
+    <div className="mt-3 space-y-1.5 font-sans">
+      <p className="text-[10px] font-bold text-slate-500 dark:text-slate-400">Fontes</p>
+      {sources.map((fonte) => (
+        <a
+          key={`${fonte.tipo}-${fonte.id}`}
+          href={fonte.link}
+          className="block p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-[#1455AC] transition-colors no-underline"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] font-bold uppercase tracking-wide text-[#1455AC] dark:text-blue-300">
+              {fonte.tipo === 'projeto' ? 'Projeto' : 'Comunidade'}
+            </span>
+            <ExternalLink className="w-3 h-3 text-slate-400 shrink-0" />
+          </div>
+          <p className="text-xs font-semibold text-slate-900 dark:text-slate-50">{fonte.nome}</p>
+          {fonte.detalhe && (
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">{fonte.detalhe}</p>
+          )}
+        </a>
+      ))}
+    </div>
+  );
+};
 
 export const VilaAiView: React.FC<VilaAiViewProps> = ({
   onNavigateToTab,
   onOpenAuth,
   onBreadcrumbChange,
 }) => {
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      id: 'msg-welcome',
-      sender: 'ai',
-      text: 'Olá! Sou a VILA AI, o assistente de inteligência coletiva do ecossistema global VILA. Como posso ajudar a impulsionar o seu projeto, encontrar comunidades afins ou explorar dados de impacto hoje?',
-      time: 'Agora',
-      suggestions: [
-        'Como criar uma comunidade na VILA?',
-        'Quais são os países com mais projetos ativos?',
-        'Recomende comunidades de Educação e Tecnologia',
-      ],
-    },
-  ]);
+  const [messages, setMessages] = useState<ChatMessage[]>([WELCOME_MESSAGE]);
   const [inputText, setInputText] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [conversaId, setConversaId] = useState<string | null>(null);
+  const [temSessao, setTemSessao] = useState<boolean | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const onBreadcrumbChangeRef = useRef(onBreadcrumbChange);
@@ -103,6 +123,21 @@ export const VilaAiView: React.FC<VilaAiViewProps> = ({
 
   useEffect(() => {
     onBreadcrumbChangeRef.current?.([{ label: 'VILA AI' }]);
+  }, []);
+
+  useEffect(() => {
+    let ativo = true;
+    api
+      .me()
+      .then((r) => {
+        if (ativo) setTemSessao(Boolean(r.user));
+      })
+      .catch(() => {
+        if (ativo) setTemSessao(false);
+      });
+    return () => {
+      ativo = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -115,9 +150,9 @@ export const VilaAiView: React.FC<VilaAiViewProps> = ({
     setTimeout(() => setCopiedId(null), 2000);
   };
 
-  const handleSend = (textToSend?: string) => {
-    const query = textToSend || inputText;
-    if (!query.trim()) return;
+  const handleSend = async (textToSend?: string) => {
+    const query = (textToSend ?? inputText).trim();
+    if (!query || isTyping) return;
 
     const userMsg: ChatMessage = {
       id: `user-${Date.now()}`,
@@ -130,72 +165,37 @@ export const VilaAiView: React.FC<VilaAiViewProps> = ({
     setInputText('');
     setIsTyping(true);
 
-    setTimeout(() => {
-      let replyText = '';
-      let categoryBadge = '';
-      let categoryColor = '';
-      const lower = query.toLowerCase();
-
-      if (lower.includes('criar') || lower.includes('registar')) {
-        replyText =
-          'Para criar uma nova comunidade no ecossistema VILA:\n\n1. Aceda à secção "Comunidade Global" no menu lateral.\n2. Clique em "Criar Comunidade +" no topo da página.\n3. Preencha a identidade do grupo, selecione uma das 7 causas prioritárias e defina o alcance geográfico.\n4. Publique para começar a receber membros e voluntários de todo o mundo!';
-        categoryBadge = 'Comunidade';
-        categoryColor = 'bg-blue-100 text-blue-800';
-      } else if (lower.includes('portugal')) {
-        replyText =
-          'Portugal conta atualmente com 1.284 projetos ativos e mais de 532.000 cidadãos conectados na VILA. Os principais destaques incluem:\n\n• Guardiões do Oceano Atlântico (Conservação Marinha)\n• Rede de Reflorestamento Nativo Ibérico\n• Aldeias Inteligentes & Sustentáveis do Interior\n\nPode explorar todos os indicadores no mapa interativo em "Explorar o Mundo".';
-        categoryBadge = 'Ambiente & Território';
-        categoryColor = 'bg-emerald-100 text-emerald-800';
-      } else if (lower.includes('clima') || lower.includes('oceano') || lower.includes('ambiente')) {
-        replyText =
-          'A causa de Ambiente reúne mais de 12.400 comunidades na plataforma VILA. As prioridades ativas neste trimestre são:\n\n1. Restauro de ecossistemas costeiros e recifes.\n2. Transição energética justa em aldeias rurais.\n3. Redução e reaproveitamento circular de plásticos.\n\nRecomendo aderir à comunidade "Guardiões do Oceano Atlântico" ou submeter uma iniciativa própria.';
-        categoryBadge = 'Ambiente';
-        categoryColor = 'bg-emerald-100 text-emerald-800';
-      } else if (lower.includes('tecnologia') || lower.includes('ia') || lower.includes('open source')) {
-        replyText =
-          'No hub de Tecnologia, destacamos a comunidade "Tecnologia Aberta & IA Ética" com mais de 112 mil desenvolvedores e pesquisadores. Os projetos incluem sensoriamento ambiental de baixo custo, modelos de linguagem cívica abertos e plataformas de transparência orçamental.';
-        categoryBadge = 'Tecnologia';
-        categoryColor = 'bg-indigo-100 text-indigo-800';
-      } else if (lower.includes('financiamento') || lower.includes('startup') || lower.includes('investimento')) {
-        replyText =
-          'A VILA conecta empreendedores sociais a fundos de impacto e microcrédito cooperativo. Através da secção "Parceiros Globais", encontra organizações como a Fundação Calouste Gulbenkian, Ashoka e fundos de capital de risco sustentável da UE.';
-        categoryBadge = 'Empreendedorismo';
-        categoryColor = 'bg-purple-100 text-purple-800';
-      } else {
-        replyText =
-          `Compreendi a sua questão sobre "${query}". O ecossistema VILA abrange 195 países e 7 causas globais estruturadas (Ambiente, Educação, Direitos Humanos, Cultura, Saúde, Tecnologia e Empreendedorismo). Recomendo consultar as abas "Explorar Comunidade" ou "Impacto Global" para estatísticas detalhadas.`;
-        categoryBadge = 'Inteligência Coletiva';
-        categoryColor = 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100';
-      }
+    try {
+      const { data } = await api.ai(query, conversaId);
+      if (data.conversa_id) setConversaId(data.conversa_id);
+      if (data.guardada) setTemSessao(true);
 
       const aiMsg: ChatMessage = {
         id: `ai-${Date.now()}`,
         sender: 'ai',
-        text: replyText,
+        text: data.resposta,
         time: 'Agora',
-        categoryBadge,
-        categoryColor,
-        suggestions: [
-          'Ver comunidades relacionadas',
-          'Explorar no mapa mundial',
-          'Fazer outra pergunta',
-        ],
+        sources: data.fontes,
+        suggestions: data.sugestoes,
       };
-
       setMessages((prev) => [...prev, aiMsg]);
+    } catch (err) {
+      const texto =
+        err instanceof ApiError
+          ? err.message
+          : 'Não foi possível falar com a VILA AI. Verifica a ligação e tenta outra vez.';
+      setMessages((prev) => [
+        ...prev,
+        { id: `ai-erro-${Date.now()}`, sender: 'ai', text: texto, time: 'Agora' },
+      ]);
+    } finally {
       setIsTyping(false);
-    }, 850);
+    }
   };
 
   const handleClearChat = () => {
-    setMessages([
-      {
-        id: `welcome-${Date.now()}`,
-        sender: 'ai',
-        text: 'Histórico limpo. Como posso ajudar com novas buscas e projetos na VILA?',
-        time: 'Agora',
-      },
-    ]);
+    setConversaId(null);
+    setMessages([{ ...WELCOME_MESSAGE, id: `welcome-${Date.now()}` }]);
   };
 
   return (
@@ -208,29 +208,29 @@ export const VilaAiView: React.FC<VilaAiViewProps> = ({
           <div className="relative z-10 max-w-2xl space-y-3 font-sans">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-xs font-semibold font-sans">
               <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-              <span>VILA AI • Inteligência Coletiva Global</span>
+              <span>VILA AI • Dados reais da plataforma</span>
             </div>
 
             <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight font-sans">
-              Seu Copiloto Inteligente para Transformação Social & Comunitária
+              Pergunta à VILA AI sobre projetos e comunidades
             </h1>
 
             <p className="text-xs sm:text-sm text-slate-200/90 leading-relaxed max-w-xl font-sans">
-              Pesquise dados de 195 países, encontre colaboradores para os seus projetos, descubra oportunidades de voluntariado e compreenda métricas de impacto em tempo real.
+              A VILA AI procura no banco os projetos e comunidades publicados. Cita cada resultado com um link directo. Quando não há dados, diz que ainda não tem dados.
             </p>
 
             <div className="flex flex-wrap gap-2 pt-2 font-sans">
               <span className="text-[11px] bg-white/10 backdrop-blur-md border border-white/20 px-2.5 py-1 rounded-full font-medium font-sans">
-                ✦ 195 Países Indexados
+                ✦ Projetos publicados
               </span>
               <span className="text-[11px] bg-white/10 backdrop-blur-md border border-white/20 px-2.5 py-1 rounded-full font-medium font-sans">
-                ✦ 45.230+ Comunidades
+                ✦ Comunidades publicadas
               </span>
               <span className="text-[11px] bg-white/10 backdrop-blur-md border border-white/20 px-2.5 py-1 rounded-full font-medium font-sans">
-                ✦ 7 Causas Globais
+                ✦ Dados do banco
               </span>
               <span className="text-[11px] bg-white/10 backdrop-blur-md border border-white/20 px-2.5 py-1 rounded-full font-medium font-sans">
-                ✦ Aberto & Transparente
+                ✦ Português
               </span>
             </div>
           </div>
@@ -239,7 +239,7 @@ export const VilaAiView: React.FC<VilaAiViewProps> = ({
         {/* Prompt Suggestions Rápidas */}
         <div className="font-sans">
           <h3 className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-2.5 font-sans">
-            Perguntas & Ideias de Pesquisa
+            Perguntas de exemplo
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 font-sans">
             {SAMPLE_PROMPTS.map((sample, idx) => {
@@ -250,7 +250,8 @@ export const VilaAiView: React.FC<VilaAiViewProps> = ({
                   key={idx}
                   type="button"
                   onClick={() => handleSend(sample.prompt)}
-                  className="p-3.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-slate-300 shadow-2xs hover:shadow-xs transition-all text-left group cursor-pointer flex flex-col justify-between space-y-2 font-sans"
+                  disabled={isTyping}
+                  className="p-3.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-slate-300 shadow-2xs hover:shadow-xs transition-all text-left group cursor-pointer flex flex-col justify-between space-y-2 font-sans disabled:opacity-60"
                 >
                   <div className="flex items-center justify-between font-sans">
                     <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${sample.color} font-sans`}>
@@ -283,10 +284,10 @@ export const VilaAiView: React.FC<VilaAiViewProps> = ({
                   <Sparkles className="w-4 h-4" />
                 </div>
                 <div className="font-sans">
-                  <h2 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-50 font-sans">VILA AI Collective Engine</h2>
+                  <h2 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-50 font-sans">VILA AI</h2>
                   <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1 font-sans">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                    Online • Respostas em tempo real
+                    Responde com dados publicados
                   </p>
                 </div>
               </div>
@@ -326,18 +327,29 @@ export const VilaAiView: React.FC<VilaAiViewProps> = ({
                             : 'bg-[#1455AC] text-white font-medium shadow-xs'
                         }`}
                       >
-                        {msg.categoryBadge && (
-                          <div className="mb-2 font-sans">
-                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${msg.categoryColor || 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'} font-sans`}>
-                              {msg.categoryBadge}
-                            </span>
+                        <p className="whitespace-pre-line font-sans">{msg.text}</p>
+
+                        {msg.sources && <AiSources sources={msg.sources} />}
+
+                        {msg.suggestions && msg.suggestions.length > 0 && (
+                          <div className="mt-3 pt-2 border-t border-slate-100 dark:border-slate-700 space-y-1.5">
+                            <p className="text-[10px] font-bold text-slate-500 dark:text-slate-400">Perguntas sugeridas</p>
+                            {msg.suggestions.map((sug, i) => (
+                              <button
+                                key={i}
+                                type="button"
+                                onClick={() => handleSend(sug)}
+                                disabled={isTyping}
+                                className="w-full text-left text-[11px] p-1.5 px-2.5 rounded-lg bg-slate-50 dark:bg-slate-700 hover:bg-[#1455AC]/10 text-[#1455AC] dark:text-blue-300 font-medium transition-colors block border border-slate-200/80 dark:border-slate-600 cursor-pointer disabled:opacity-60"
+                              >
+                                {sug}
+                              </button>
+                            ))}
                           </div>
                         )}
-
-                        <p className="whitespace-pre-line font-sans">{msg.text}</p>
                       </div>
 
-                      {/* Ações da Mensagem AI (Copiar, Feedback) */}
+                      {/* Ações da Mensagem AI */}
                       {isAi && (
                         <div className="flex items-center gap-2 px-1 font-sans">
                           <button
@@ -357,22 +369,6 @@ export const VilaAiView: React.FC<VilaAiViewProps> = ({
                               </>
                             )}
                           </button>
-                        </div>
-                      )}
-
-                      {/* Sugestões Rápidas */}
-                      {msg.suggestions && msg.suggestions.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5 pt-1 font-sans">
-                          {msg.suggestions.map((sug, sIdx) => (
-                            <button
-                              key={sIdx}
-                              type="button"
-                              onClick={() => handleSend(sug)}
-                              className="text-[11px] font-medium bg-blue-50/80 dark:bg-blue-500/10 hover:bg-blue-100 text-[#1455AC] border border-blue-200 dark:border-blue-500/20 rounded-full px-3 py-1 transition-colors cursor-pointer text-left font-sans"
-                            >
-                              {sug} →
-                            </button>
-                          ))}
                         </div>
                       )}
                     </div>
@@ -407,7 +403,7 @@ export const VilaAiView: React.FC<VilaAiViewProps> = ({
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  handleSend();
+                  void handleSend();
                 }}
                 className="flex items-center gap-2 font-sans"
               >
@@ -415,13 +411,14 @@ export const VilaAiView: React.FC<VilaAiViewProps> = ({
                   type="text"
                   value={inputText}
                   onChange={(e) => setInputText(e.target.value)}
-                  placeholder="Escreva uma pergunta sobre iniciativas, comunidades, causas ou voluntariado..."
+                  placeholder="Escreve uma pergunta sobre projetos, comunidades ou países..."
+                  maxLength={500}
                   className="flex-1 px-4 py-2.5 text-xs sm:text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1455AC]/30 focus:border-[#1455AC] text-slate-900 dark:text-slate-50 placeholder-slate-400 dark:placeholder-slate-500 font-sans"
                 />
 
                 <button
                   type="submit"
-                  disabled={!inputText.trim()}
+                  disabled={!inputText.trim() || isTyping}
                   className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#1455AC] to-emerald-600 text-white text-xs sm:text-sm font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:opacity-95 transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer font-sans"
                 >
                   <Send className="w-4 h-4" />
@@ -431,15 +428,15 @@ export const VilaAiView: React.FC<VilaAiViewProps> = ({
             </div>
           </div>
 
-          {/* Coluna Lateral: Dicas & Conexões (4 colunas) */}
+          {/* Coluna Lateral (4 colunas) */}
           <div className="lg:col-span-4 space-y-6 font-sans">
 
-            {/* Como a VILA AI funciona */}
+            {/* Como a VILA AI responde */}
             <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-5 shadow-2xs space-y-4 font-sans">
               <div className="flex items-center gap-2 font-sans">
                 <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                 <h3 className="text-sm font-bold text-slate-900 dark:text-slate-50 font-sans">
-                  Capacidades da VILA AI
+                  Como a VILA AI responde
                 </h3>
               </div>
 
@@ -447,39 +444,57 @@ export const VilaAiView: React.FC<VilaAiViewProps> = ({
                 <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-800 space-y-1 font-sans">
                   <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-slate-50 font-sans">
                     <Search className="w-3.5 h-3.5 text-[#1455AC]" />
-                    <span>Mapeamento Multidimensional</span>
+                    <span>Procura no banco</span>
                   </div>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed font-sans">
-                    Pesquisa simultânea em comunidades, iniciativas, artigos acadêmicos e notícias globais.
+                    Procura projetos e comunidades publicados por país, cidade ou tema.
                   </p>
                 </div>
 
                 <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-800 space-y-1 font-sans">
                   <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-slate-50 font-sans">
-                    <Zap className="w-3.5 h-3.5 text-amber-500" />
-                    <span>Matchmaking Inteligente</span>
+                    <ExternalLink className="w-3.5 h-3.5 text-amber-500" />
+                    <span>Cita fontes com link</span>
                   </div>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed font-sans">
-                    Cruza competências e disponibilidade de voluntários com necessidades reais de comunidades locais.
+                    Cada projeto e comunidade aparece com um link directo.
                   </p>
                 </div>
 
                 <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-800 space-y-1 font-sans">
                   <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-slate-50 font-sans">
-                    <TrendingUp className="w-3.5 h-3.5 text-emerald-500" />
-                    <span>Síntese de Métricas de Impacto</span>
+                    <Check className="w-3.5 h-3.5 text-emerald-500" />
+                    <span>Sem dados, diz que não tem</span>
                   </div>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed font-sans">
-                    Resumos estatísticos sobre emissões evitadas, pessoas capacitadas e árvores plantadas.
+                    Sem resultados, responde "ainda não tenho dados para essa região".
                   </p>
                 </div>
               </div>
+
+              <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/20 space-y-2 font-sans">
+                <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed font-sans">
+                  {temSessao
+                    ? 'Sessão iniciada: as tuas conversas ficam guardadas na tua conta.'
+                    : 'Entra na tua conta para guardares as tuas conversas.'}
+                </p>
+                {!temSessao && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenAuth?.('login')}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1455AC] text-white text-[11px] font-bold hover:bg-[#0F448A] transition-colors cursor-pointer font-sans"
+                  >
+                    <LogIn className="w-3 h-3" />
+                    Entrar
+                  </button>
+                )}
+              </div>
             </div>
 
-            {/* Atalhos Rápidos para outras Secções */}
+            {/* Atalhos Rápidos */}
             <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-5 shadow-2xs space-y-3 font-sans">
               <h3 className="text-sm font-bold text-slate-900 dark:text-slate-50 font-sans">
-                Explorar Ecossistema VILA
+                Explorar a VILA
               </h3>
 
               <div className="space-y-2 font-sans">
@@ -490,9 +505,8 @@ export const VilaAiView: React.FC<VilaAiViewProps> = ({
                 >
                   <div className="flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-slate-50 group-hover:text-[#1455AC] font-sans">
                     <Compass className="w-4 h-4 text-[#1455AC]" />
-                    <span>Mapa Global Interativo</span>
+                    <span>Explorar Mundo</span>
                   </div>
-                  <ChevronRight className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 group-hover:translate-x-0.5 transition-transform" />
                 </button>
 
                 <button
@@ -504,7 +518,6 @@ export const VilaAiView: React.FC<VilaAiViewProps> = ({
                     <Globe className="w-4 h-4 text-emerald-500" />
                     <span>Comunidade Global</span>
                   </div>
-                  <ChevronRight className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 group-hover:translate-x-0.5 transition-transform" />
                 </button>
 
                 <button
@@ -516,7 +529,6 @@ export const VilaAiView: React.FC<VilaAiViewProps> = ({
                     <Leaf className="w-4 h-4 text-purple-500" />
                     <span>Painel de Impacto Global</span>
                   </div>
-                  <ChevronRight className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 group-hover:translate-x-0.5 transition-transform" />
                 </button>
               </div>
             </div>

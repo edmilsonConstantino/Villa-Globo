@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Search, X, Globe, FolderKanban, Users, ArrowRight } from 'lucide-react';
-import { COUNTRIES_DATA } from '../data/countriesData';
+import { useCountryList } from '../lib/countryList';
 import { CountryData } from '../types';
 
 interface SearchCommandModalProps {
@@ -17,6 +17,8 @@ export const SearchCommandModal: React.FC<SearchCommandModalProps> = ({
   placeholder,
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
+  // Países da API (null enquanto não chegam).
+  const countryList = useCountryList();
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -34,10 +36,13 @@ export const SearchCommandModal: React.FC<SearchCommandModalProps> = ({
 
   if (!isOpen) return null;
 
-  const filteredCountries = COUNTRIES_DATA.filter((country) =>
-    country.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    country.region.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    country.initiatives.some((i) => i.toLowerCase().includes(searchTerm.toLowerCase()))
+  const term = searchTerm.toLowerCase();
+  const filteredCountries = (countryList ?? []).filter(
+    (country) =>
+      country.name.toLowerCase().includes(term) ||
+      country.region.toLowerCase().includes(term) ||
+      country.code.toLowerCase().includes(term) ||
+      country.initiatives.some((i) => i.toLowerCase().includes(term))
   );
 
   return (
@@ -77,7 +82,11 @@ export const SearchCommandModal: React.FC<SearchCommandModalProps> = ({
 
         {/* Results List */}
         <div className="max-h-80 overflow-y-auto p-2 divide-y divide-slate-100 dark:divide-slate-700">
-          {filteredCountries.length === 0 ? (
+          {countryList === null ? (
+            <div className="p-8 text-center text-slate-400 dark:text-slate-500 text-xs font-sans">
+              A carregar países...
+            </div>
+          ) : filteredCountries.length === 0 ? (
             <div className="p-8 text-center text-slate-400 dark:text-slate-500 text-xs font-sans">
               Nenhum resultado encontrado para "{searchTerm}".
             </div>

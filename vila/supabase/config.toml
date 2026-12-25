@@ -1,0 +1,26 @@
+# Supabase local — stub de configuração
+# Produção: desplegar no Supabase Cloud + definir secrets (ver README)
+project_id = "vila-globo"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "storage", "graphql_public"]
+
+[db]
+port = 54322
+shadow_port = 54320
+
+[auth]
+site_url = "http://localhost:3000"
+additional_redirect_urls = ["http://localhost:3000/auth/callback"]
+_jwt_expiry = 3600
+enable_signup = true
+
+[storage]
+file_size_limit = "50MiB"
+
+# Buckets a criar (publicos de leitura, escrita só autenticada):
+# ├── avatares-perfil/   ← avatar do perfil + favicon territorios
+# ├── logos-parceiros/   ← parcer_logo parceiro
+# └── imagens-conteudo/  ← capa de noticias, eventos e projetos

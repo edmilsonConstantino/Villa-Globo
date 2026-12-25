@@ -6,3 +6,9 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Base de dados local (SQLite)
+data/
+*.db
+*.db-shm
+*.db-wal

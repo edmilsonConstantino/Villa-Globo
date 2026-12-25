@@ -17,17 +17,26 @@ import { GlobalPartnersView } from './components/GlobalPartnersView';
 import { PerfilVilaView } from './components/perfil-vila/PerfilVilaView';
 import { PainelGestaoPlaceholderView } from './components/PainelGestaoPlaceholderView';
 import { AdminRestrictedAccessView } from './components/AdminRestrictedAccessView';
-import { DEMO_USERS, DemoUser } from './data/demoUsers';
+import { DemoUser } from './data/demoUsers';
 import { CountryDetailModal } from './components/CountryDetailModal';
 import { VideoModal } from './components/VideoModal';
 import { SearchCommandModal } from './components/SearchCommandModal';
 import { VilaAiChatModal } from './components/VilaAiChatModal';
-import { AuthModal } from './components/AuthModal';
 import { ImpactModal } from './components/ImpactModal';
 import { SupportModal } from './components/SupportModal';
-import { AcessoRestritoAdminView } from './components/AcessoRestritoAdminView';
-import { COUNTRIES_DATA } from './data/countriesData';
+import { ConsultasPublicasView } from './components/ConsultasPublicasView';
 import { CountryData } from './types';
+import { useCountryList } from './lib/countryList';
+import { LoginPage } from './pages/LoginPage';
+import { api, AuthUser, PAPEL_LABEL } from './lib/api';
+import {
+  BREADCRUMB_TABS,
+  COMMUNITY_TABS,
+  IMPACT_TABS,
+  isPlataformaTab,
+  pathForTab,
+  resolveRoute,
+} from './router/routes';
 import {
   Globe2,
   Calendar,
@@ -43,171 +52,50 @@ import {
   Flame,
 } from 'lucide-react';
 
-// Abas que renderizam GlobalCommunityView / GlobalImpactView (mantidas em sincronia com os ramos condicionais abaixo)
-const COMMUNITY_TABS = ['comunidade', 'comunidade-global', 'ambiente', 'educacao', 'cultura', 'criar-comunidade', 'explorar-comunidade', 'mais'];
-const IMPACT_TABS = ['impacto', 'impacto-global', 'saude', 'tecnologia', 'empreendedorismo', 'direitos-humanos', 'impacto-cultura', 'cultura-impacto'];
-const BREADCRUMB_TABS = [
-  ...COMMUNITY_TABS,
-  ...IMPACT_TABS,
-  'ia',
-  'parceiros',
-  'parceiros-globais',
-  'perfil',
-  'meu-perfil',
-  'perfil-vila',
-  'territorios',
-  'os-meus-territorios',
-  'meus-territorios',
-  'identidade',
-  'identidade-vila',
-  'interesses',
-  'interesses-geral',
-  'interesses-temas',
-  'interesses-causas',
-  'interesses-comunidades',
-  'interesses-oportunidades',
-  'painel-gestao',
-  'gestao-utilizadores',
-  'gestao-parceiros',
-  'gestao-recursos',
-  'gestao-suporte',
-  'impacto-global-plataforma',
-  'gestao-impacto',
-  'impacto-plataforma',
-  'membros',
-  'recursos',
-  'suporte',
-];
+// Router: uma só tabela de rotas em src/router/routes.ts
+// (endereços reais + apelidos antigos, para os links antigos não quebrarem)
 
-const PLATAFORMA_TABS = [
-  'painel-gestao',
-  'gestao',
-  'admin',
-  'visao-geral',
-  'gestao-utilizadores',
-  'utilizadores-comunidades',
-  'membros',
-  'territorios-paises',
-  'gestao-territorios',
-  'projetos-iniciativas',
-  'gestao-projetos',
-  'participacao-consultas',
-  'gestao-consultas',
-  'eventos-globais-admin',
-  'gestao-eventos',
-  'gestao-parceiros',
-  'parceiros-colaboracoes',
-  'gestao-recursos',
-  'recursos-infraestrutura',
-  'recursos',
-  'relatorios-dados',
-  'gestao-relatorios',
-  'relatorios',
-  'configuracoes-plataforma',
-  'gestao-configuracoes',
-  'configuracoes',
-  'impacto-global-plataforma',
-  'gestao-impacto',
-  'impacto-plataforma',
-  'gestao-suporte',
-  'suporte',
-];
-
-export const isPlataformaTab = (tab: string): boolean => {
-  return (
-    PLATAFORMA_TABS.includes(tab) ||
-    tab === 'painel-gestao' ||
-    tab === 'gestao' ||
-    tab === 'admin' ||
-    tab === 'visao-geral' ||
-    tab === 'territorios-paises' ||
-    tab === 'projetos-iniciativas' ||
-    tab === 'participacao-consultas' ||
-    tab === 'eventos-globais-admin' ||
-    tab === 'relatorios-dados' ||
-    tab === 'configuracoes-plataforma' ||
-    tab === 'impacto-global-plataforma' ||
-    tab === 'gestao-impacto' ||
-    tab === 'impacto-plataforma' ||
-    tab.startsWith('gestao-')
-  );
-};
+/** Converte a conta real da API no perfil que o layout espera. */
+const demoUserFromAuth = (user: AuthUser): DemoUser => ({
+  id: user.id,
+  name: user.nome,
+  role:
+    user.papel === 'gestor'
+      ? 'admin_global'
+      : user.papel === 'moderador_comunidade'
+      ? 'moderador'
+      : 'cidadao',
+  roleLabel: PAPEL_LABEL[user.papel],
+  scope: 'Rede VILA',
+  avatarUrl: user.avatar_url ?? '',
+  email: user.email,
+  location: 'Portugal',
+  headline: `${PAPEL_LABEL[user.papel]} na VILA`,
+  isAdmin: user.papel === 'gestor',
+  isModerator: user.papel === 'moderador_comunidade',
+  badgeLabel: PAPEL_LABEL[user.papel],
+});
 
 const getInitialTab = (): string => {
   if (typeof window === 'undefined') return 'inicio';
-  const hash = window.location.hash.replace('#', '').toLowerCase();
   const params = new URLSearchParams(window.location.search);
-  const tabParam = params.get('tab')?.toLowerCase();
-  const pathname = window.location.pathname.replace(/^\//, '').toLowerCase();
-  const target = tabParam || hash || pathname;
-
-  if (
-    target === 'noticias' ||
-    target === 'movimento' ||
-    target === 'mundo-em-movimento' ||
-    target.includes('movimento') ||
-    target.includes('noticia')
-  ) {
-    return 'noticias';
-  } else if (
-    target === 'painel-gestao' ||
-    target === 'gestao' ||
-    target === 'admin' ||
-    target === 'visao-geral' ||
-    target === 'gestao-utilizadores' ||
-    target === 'utilizadores-comunidades' ||
-    target === 'membros' ||
-    target === 'territorios-paises' ||
-    target === 'projetos-iniciativas' ||
-    target === 'participacao-consultas' ||
-    target === 'eventos-globais-admin' ||
-    target === 'gestao-parceiros' ||
-    target === 'gestao-recursos' ||
-    target === 'relatorios-dados' ||
-    target === 'relatorios' ||
-    target === 'configuracoes-plataforma' ||
-    target === 'configuracoes' ||
-    target === 'impacto-global-plataforma' ||
-    target === 'gestao-suporte' ||
-    target === 'recursos' ||
-    target === 'suporte' ||
-    target.startsWith('gestao-')
-  ) {
-    return target;
-  } else if (target === 'criar-comunidade') {
-    return 'criar-comunidade';
-  } else if (target === 'mais' || target === 'mais-categorias') {
-    return 'mais';
-  } else if (target === 'explorar-comunidade') {
-    return 'explorar-comunidade';
-  } else if (target === 'comunidade' || target === 'comunidade-global' || target.includes('comunidade')) {
-    return 'comunidade';
-  } else if (target === 'eventos' || target === 'eventos-globais') {
-    return 'eventos';
-  } else if (target === 'explorar' || target === 'explorar-o-mundo') {
-    return 'explorar';
-  } else if (target === 'impacto' || target === 'impacto-global') {
-    return 'impacto';
-  } else if (target === 'parceiros' || target === 'parceiros-globais') {
-    return 'parceiros';
-  } else if (target === 'perfil-vila' || target === 'perfil' || target === 'meu-perfil') {
-    return 'perfil-vila';
-  } else if (target === 'sobre' || target === 'sobre-a-vila' || target.includes('sobre')) {
-    return 'sobre';
-  } else if (target === 'definicoes' || target === 'settings' || target === 'preferencias' || target === 'configuracoes' || target === 'privacidade' || target === 'seguranca') {
-    return 'definicoes';
-  } else if (target === 'empreendedorismo' || target === 'tecnologia' || target === 'saude' || target === 'direitos-humanos' || target === 'impacto-cultura' || target === 'cultura-impacto') {
-    return target;
-  } else if (target === 'inicio' || target === 'home' || !target) {
-    return 'inicio';
-  }
-  return 'inicio';
+  const target = params.get('tab') || window.location.hash || window.location.pathname;
+  return resolveRoute(target);
 };
 
 export default function App() {
   const [currentTab, setCurrentTab] = useState(getInitialTab);
-  const [currentUser, setCurrentUser] = useState<DemoUser>(DEMO_USERS[0]);
-  const [selectedCountry, setSelectedCountry] = useState<CountryData>(COUNTRIES_DATA[0]); // Portugal by default
+  // null = sem sessão. O site público funciona na mesma.
+  const [currentUser, setCurrentUser] = useState<DemoUser | null>(null);
+  const countryList = useCountryList();
+  const [selectedCountry, setSelectedCountry] = useState<CountryData | null>(null);
+  // Portugal por omissão, quando a API chegar.
+  useEffect(() => {
+    if (!selectedCountry && countryList && countryList.length > 0) {
+      const pt = countryList.find((c) => c.code === 'PT') ?? countryList[0];
+      setSelectedCountry(pt);
+    }
+  }, [countryList, selectedCountry]);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [breadcrumb, setBreadcrumb] = useState<BreadcrumbItem[]>([]);
 
@@ -230,11 +118,6 @@ export default function App() {
   const [isAiModalOpen, setIsAiModalOpen] = useState(false);
   const [isImpactModalOpen, setIsImpactModalOpen] = useState(false);
   const [isSupportModalOpen, setIsSupportModalOpen] = useState(false);
-  const [authModal, setAuthModal] = useState<{ isOpen: boolean; mode: 'login' | 'register' }>({
-    isOpen: false,
-    mode: 'login',
-  });
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
 
   // Mantém referência síncrona do utilizador atual para os listeners de rota
   const currentUserRef = useRef(currentUser);
@@ -244,10 +127,10 @@ export default function App() {
 
   // Se o utilizador atual não for admin, garante que o modal de suporte operacional da plataforma é fechado
   useEffect(() => {
-    if (!currentUser.isAdmin && isSupportModalOpen) {
+    if (!currentUser?.isAdmin && isSupportModalOpen) {
       setIsSupportModalOpen(false);
     }
-  }, [currentUser.isAdmin, isSupportModalOpen]);
+  }, [currentUser?.isAdmin, isSupportModalOpen]);
 
   // Limpa o breadcrumb do Topbar ao sair das áreas que o alimentam via onBreadcrumbChange
   useEffect(() => {
@@ -261,65 +144,29 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
-  const handleBackToHome = useCallback(() => {
-    setCurrentTab('inicio');
-    window.location.hash = 'inicio';
+  /** Muda de página e deixa o endereço certo no browser. */
+  const navigate = useCallback((tab: string) => {
+    setCurrentTab(tab);
+    window.history.pushState({ tab }, '', pathForTab(tab));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
-  const handleSwitchToAdmin = useCallback((adminUser: DemoUser) => {
-    setCurrentUser(adminUser);
+  const handleBackToHome = useCallback(() => {
+    setCurrentTab('inicio');
+    window.history.pushState({ tab: 'inicio' }, '', pathForTab('inicio'));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
-  // URL hash, query parameter and pathname router sync
+  // Router: o endereço manda. Hash, ?tab= e pathname passam todos por resolveRoute().
   useEffect(() => {
     const handleSyncRoute = () => {
-      const hash = window.location.hash.replace('#', '').toLowerCase();
       const params = new URLSearchParams(window.location.search);
-      const tabParam = params.get('tab')?.toLowerCase();
-      const pathname = window.location.pathname.replace(/^\//, '').toLowerCase();
-      const target = tabParam || hash || pathname;
-
-      if (
-        target === 'noticias' ||
-        target === 'movimento' ||
-        target === 'mundo-em-movimento' ||
-        target.includes('movimento') ||
-        target.includes('noticia')
-      ) {
-        setCurrentTab('noticias');
-      } else if (target === 'criar-comunidade') {
-        setCurrentTab('criar-comunidade');
-      } else if (target === 'mais' || target === 'mais-categorias') {
-        setCurrentTab('mais');
-      } else if (target === 'explorar-comunidade') {
-        setCurrentTab('explorar-comunidade');
-      } else if (target === 'ambiente') {
-        setCurrentTab('ambiente');
-      } else if (target === 'comunidade' || target === 'comunidade-global' || target.includes('comunidade')) {
-        setCurrentTab('comunidade');
-      } else if (target === 'eventos' || target === 'eventos-globais') {
-        setCurrentTab('eventos');
-      } else if (target === 'explorar' || target === 'explorar-o-mundo') {
-        setCurrentTab('explorar');
-      } else if (target === 'empreendedorismo' || target === 'tecnologia' || target === 'saude' || target === 'direitos-humanos') {
-        setCurrentTab(target);
-      } else if (target === 'impacto' || target === 'impacto-global') {
-        setCurrentTab('impacto');
-      } else if (target === 'parceiros' || target === 'parceiros-globais') {
-        setCurrentTab('parceiros');
-      } else if (isPlataformaTab(target)) {
-        setCurrentTab(target);
-        // Suporte da plataforma só abre automaticamente via URL se for perfil administrador
-        if ((target === 'gestao-suporte' || target === 'suporte') && currentUserRef.current.isAdmin) {
-          setIsSupportModalOpen(true);
-        }
-      } else if (target === 'sobre' || target === 'sobre-a-vila' || target.includes('sobre')) {
-        setCurrentTab('sobre');
-      } else if (target === 'definicoes' || target === 'settings' || target === 'preferencias' || target === 'configuracoes') {
-        setCurrentTab('definicoes');
-      } else if (target === 'inicio' || target === 'home' || target === '') {
-        setCurrentTab('inicio');
+      const target = params.get('tab') || window.location.hash || window.location.pathname;
+      const tab = resolveRoute(target);
+      setCurrentTab(tab);
+      // Suporte da plataforma só abre automaticamente via URL se for perfil administrador
+      if (tab === 'gestao-suporte' && currentUserRef.current?.isAdmin) {
+        setIsSupportModalOpen(true);
       }
     };
 
@@ -344,6 +191,14 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
+  // Mantém o endereço do browser igual à rota atual (substitui, não acrescenta histórico)
+  useEffect(() => {
+    const target = pathForTab(currentTab);
+    if (window.location.pathname !== target || window.location.search || window.location.hash) {
+      window.history.replaceState({ tab: currentTab }, '', target);
+    }
+  }, [currentTab]);
+
   const handleSelectCountry = (country: CountryData) => {
     setSelectedCountry(country);
   };
@@ -354,32 +209,59 @@ export default function App() {
   };
 
   const handleOpenAuth = (mode: 'login' | 'register') => {
-    setAuthModal({ isOpen: true, mode });
+    // A entrada é uma página própria; o site público não é fechado.
+    navigate(mode === 'login' ? 'entrar' : 'registar');
   };
 
+  // Sessão existente ao abrir o site
+  useEffect(() => {
+    api
+      .me()
+      .then(({ user }) => {
+        if (user) setCurrentUser(demoUserFromAuth(user));
+      })
+      .catch(() => {
+        /* API em baixo: o site público continua a funcionar */
+      });
+  }, []);
+
   // Se estiver em rota da Plataforma e o perfil for administrador, usa o AdminLayout com AdminSidebar
-  const isPlatformAdmin = isPlataformaTab(currentTab) && currentUser.isAdmin;
+  // Página de entrada: ecrã inteiro, fora do layout público
+  if (currentTab === 'entrar' || currentTab === 'registar') {
+    return (
+      <LoginPage
+        mode={currentTab === 'registar' ? 'register' : 'login'}
+        onBack={() => navigate('inicio')}
+        onSwitchMode={(mode) => navigate(mode === 'register' ? 'registar' : 'entrar')}
+        onAuthenticated={(user) => {
+          setCurrentUser(demoUserFromAuth(user));
+          navigate(user.papel === 'gestor' ? 'painel-gestao' : 'inicio');
+        }}
+      />
+    );
+  }
+
+  const isPlatformAdmin = isPlataformaTab(currentTab) && !!currentUser?.isAdmin;
   const LayoutComponent = isPlatformAdmin ? AdminLayout : AppLayout;
 
   return (
     <>
       <LayoutComponent
         currentTab={currentTab}
-        currentUser={currentUser}
-        onSelectDemoUser={setCurrentUser}
+        currentUser={currentUser ?? undefined}
         onSelectTab={(tabId) => {
           if (tabId === 'ia') {
             setIsAiModalOpen(true);
             return;
           }
           setCurrentTab(tabId);
-          window.location.hash = tabId;
+          window.history.pushState({ tab: tabId }, '', pathForTab(tabId));
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
         onOpenAuth={handleOpenAuth}
         onOpenImpactModal={() => setIsImpactModalOpen(true)}
         onOpenSupportModal={() => {
-          if (currentUser.isAdmin) {
+          if (currentUser?.isAdmin) {
             setIsSupportModalOpen(true);
           }
         }}
@@ -387,8 +269,14 @@ export default function App() {
         onCloseMobileSidebar={() => setIsMobileSidebarOpen(false)}
         onOpenMobileSidebar={() => setIsMobileSidebarOpen(true)}
         onOpenSearchModal={() => setIsSearchModalOpen(true)}
-        isLoggedIn={isLoggedIn}
-        onLogout={() => setIsLoggedIn(false)}
+        isLoggedIn={currentUser !== null}
+        onLogout={() => {
+          api.logout().catch(() => {
+            /* a sessão local é limpa de qualquer forma */
+          });
+          setCurrentUser(null);
+          navigate('inicio');
+        }}
         searchPlaceholder={
           isPlatformAdmin
             ? 'Pesquisar na plataforma...'
@@ -408,6 +296,7 @@ export default function App() {
           currentTab === 'noticias' ||
           currentTab === 'movimento' ||
           currentTab === 'eventos' ||
+          currentTab === 'consultas' ||
           currentTab === 'parceiros' ||
           currentTab === 'parceiros-globais' ||
           isPlataformaTab(currentTab) ||
@@ -459,6 +348,7 @@ export default function App() {
         ) : (currentTab === 'noticias' || currentTab === 'movimento' || currentTab === 'mundo-em-movimento') ? (
           /* Notícias Globais / Mundo em Movimento View */
           <GlobalNewsView
+            onOpenAuth={handleOpenAuth}
             onOpenAiAssistant={() => setIsAiModalOpen(true)}
             onExploreMap={() => {
               setCurrentTab('explorar');
@@ -467,13 +357,17 @@ export default function App() {
           />
         ) : currentTab === 'eventos' ? (
           /* Eventos Globais View */
-          <GlobalEventsView 
+          <GlobalEventsView
+            onOpenAuth={handleOpenAuth}
             onOpenAiAssistant={() => setIsAiModalOpen(true)}
             onExploreMap={() => {
               setCurrentTab('explorar');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
           />
+        ) : currentTab === 'consultas' ? (
+          /* Consultas Públicas: os cidadãos vêem e votam */
+          <ConsultasPublicasView currentUser={currentUser} onOpenAuth={handleOpenAuth} />
         ) : COMMUNITY_TABS.includes(currentTab) ? (
           /* Comunidade Global (Página Oficial, Categorias e Criar Comunidade UI CRIAR COMUNIDADE.png) */
           <GlobalCommunityView
@@ -516,6 +410,7 @@ export default function App() {
             onOpenCreateCommunityModal={() => {
               handleNavigateToTab('criar-comunidade');
             }}
+            canModerate={!!(currentUser?.isModerator || currentUser?.isAdmin)}
             onBreadcrumbChange={handleBreadcrumbChange}
           />
         ) : IMPACT_TABS.includes(currentTab) ? (
@@ -569,11 +464,11 @@ export default function App() {
           />
         ) : isPlataformaTab(currentTab) ? (
           /* Centralized Guard: Painel de Gestão da Plataforma (Área de Governança & Administração) */
-          currentUser.isAdmin ? (
+          currentUser && currentUser.isAdmin ? (
             <PainelGestaoPlaceholderView
               currentUser={currentUser}
               currentSection={currentTab}
-              onNavigateToTab={handleNavigateToTab}
+              onNavigateToTab={navigate}
               onBreadcrumbChange={handleBreadcrumbChange}
               onOpenSupportModal={() => setIsSupportModalOpen(true)}
             />
@@ -583,7 +478,7 @@ export default function App() {
               attemptedRoute={currentTab}
               onBackToHome={handleBackToHome}
               onNavigateToTab={handleNavigateToTab}
-              onSwitchToAdmin={handleSwitchToAdmin}
+              onLogin={() => navigate('entrar')}
               onBreadcrumbChange={handleBreadcrumbChange}
             />
           )
@@ -618,7 +513,7 @@ export default function App() {
                 ? 'interesses-oportunidades'
                 : 'perfil'
             }
-            currentUser={currentUser}
+            currentUser={currentUser ?? undefined}
             onNavigateToTab={handleNavigateToTab}
             onOpenAuth={handleOpenAuth}
             onOpenAiAssistant={() => setIsAiModalOpen(true)}
@@ -633,7 +528,7 @@ export default function App() {
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
             onOpenAiAssistant={() => setIsAiModalOpen(true)}
-            onOpenAuth={(mode) => setAuthModal({ isOpen: true, mode })}
+            onOpenAuth={handleOpenAuth}
           />
         ) : (currentTab === 'definicoes' || currentTab === 'preferencias' || currentTab === 'settings' || currentTab === 'configuracoes' || currentTab === 'privacidade' || currentTab === 'seguranca') ? (
           /* Definições / Preferências Master Section matching PERFIL.png and 7 Tabs Specification */
@@ -645,7 +540,7 @@ export default function App() {
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
             onOpenAiAssistant={() => setIsAiModalOpen(true)}
-            onOpenAuth={(mode) => setAuthModal({ isOpen: true, mode })}
+            onOpenAuth={handleOpenAuth}
           />
         ) : (
           /* Subview Render for Other Sidebar Tabs */
@@ -735,9 +630,7 @@ export default function App() {
         country={selectedCountry}
         onClose={() => setIsCountryModalOpen(false)}
         isOpen={isCountryModalOpen}
-        onJoinCommunity={(countryName) => {
-          alert(`Inscrição realizada com sucesso na comunidade de ${countryName}!`);
-        }}
+        onOpenAuth={handleOpenAuth}
       />
 
       <VideoModal
@@ -766,22 +659,6 @@ export default function App() {
         onClose={() => setIsAiModalOpen(false)}
       />
 
-      <AuthModal
-        isOpen={authModal.isOpen}
-        initialMode={authModal.mode}
-        currentUser={currentUser}
-        onSelectUser={(user) => {
-          setCurrentUser(user);
-          setIsLoggedIn(true);
-          if (user.isAdmin) {
-            setCurrentTab('painel-gestao');
-            window.location.hash = 'painel-gestao';
-          }
-        }}
-        onClose={() => setAuthModal({ isOpen: false, mode: 'login' })}
-        onLoginSuccess={() => setIsLoggedIn(true)}
-      />
-
       <ImpactModal
         isOpen={isImpactModalOpen}
         onClose={() => setIsImpactModalOpen(false)}
@@ -790,7 +667,7 @@ export default function App() {
       <SupportModal
         isOpen={isSupportModalOpen}
         onClose={() => setIsSupportModalOpen(false)}
-        currentUser={currentUser}
+        currentUser={currentUser ?? undefined}
       />
     </>
   );

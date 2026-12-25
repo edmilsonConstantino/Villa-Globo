@@ -19,11 +19,9 @@ import {
   ArrowUpDown,
   ArrowRight,
   FolderKanban,
-  Handshake,
   HeartHandshake,
   Heart,
   History,
-  Leaf,
   Sprout,
   Star,
   Clock,
@@ -38,45 +36,52 @@ import {
   MoreHorizontal
 } from 'lucide-react';
 import { CountryData } from '../types';
-import { COUNTRIES_DATA } from '../data/countriesData';
+import { useCountryList } from '../lib/countryList';
+import { territoryStats, useTerritories } from '../lib/territories';
 import { WorldMap } from './WorldMap';
 
 interface DiscoverItem {
+  /** Código ISO2 do país (ex.: "CO"). */
   id: string;
   name: string;
   flag: string;
   category: string;
   categoryColor: string;
-  metric: string;
+  // Contagem da API que o cartão mostra.
+  metricField: 'projetos' | 'comunidades';
+  metricLabel: string;
   imageUrl: string;
 }
 
 const DISCOVER_WORLD_ITEMS: DiscoverItem[] = [
   {
-    id: 'colombia',
+    id: 'CO',
     name: 'Colômbia',
     flag: '🇨🇴',
     category: 'Cultura',
     categoryColor: 'bg-blue-50 text-blue-700 border-blue-200/80',
-    metric: '320 projetos em curso',
+    metricField: 'projetos',
+    metricLabel: 'projetos em curso',
     imageUrl: 'https://images.unsplash.com/photo-1599827552599-eadf5fb3c75f?auto=format&fit=crop&w=400&q=80',
   },
   {
-    id: 'japao',
+    id: 'JP',
     name: 'Japão',
     flag: '🇯🇵',
     category: 'Negócios',
     categoryColor: 'bg-blue-50 text-[#1455AC] border-blue-200/80',
-    metric: '85 eventos esta semana',
+    metricField: 'comunidades',
+    metricLabel: 'comunidades ativas',
     imageUrl: 'https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?auto=format&fit=crop&w=400&q=80',
   },
   {
-    id: 'islandia',
+    id: 'IS',
     name: 'Islândia',
     flag: '🇮🇸',
     category: 'Natureza',
     categoryColor: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
-    metric: '120 iniciativas ativas',
+    metricField: 'comunidades',
+    metricLabel: 'comunidades ativas',
     imageUrl: 'https://images.unsplash.com/photo-1504893524553-b855bce32c67?auto=format&fit=crop&w=400&q=80',
   },
 ];
@@ -136,7 +141,7 @@ const COUNTRY_CATEGORIES_MAP: Record<string, string[]> = {
 };
 
 interface ExploreWorldViewProps {
-  selectedCountry: CountryData;
+  selectedCountry: CountryData | null;
   onSelectCountry: (country: CountryData) => void;
   onExploreCountry: (country: CountryData) => void;
   onBackToHome: () => void;
@@ -152,6 +157,33 @@ export const ExploreWorldView: React.FC<ExploreWorldViewProps> = ({
   onOpenAiAssistant,
   onOpenMobileMenu,
 }) => {
+  // Contagens reais da API para todos os cartões (null enquanto não chegam).
+  const territories = useTerritories();
+  // Lista dos cartões: os 174 países da API (dados fixos só como reserva).
+  const apiCountries = useCountryList();
+  const countryList = apiCountries ?? [];
+  const numbersFor = (country: CountryData) => {
+    const stats = territoryStats(territories, country.code);
+    return {
+      projetos: stats ? stats.projetos : country.projectsCount,
+      comunidades: stats ? stats.comunidades : country.communitiesCount,
+    };
+  };
+  const featuredStats = territoryStats(territories, (selectedCountry ?? countryList[0] ?? null)?.code ?? null);
+
+  // Somas globais da API para os cartões do topo.
+  const totals = territories
+    ? territories.reduce(
+        (acc, row) => ({
+          projetos: acc.projetos + row.projetos,
+          comunidades: acc.comunidades + row.comunidades,
+          cidadaos: acc.cidadaos + row.cidadaos,
+        }),
+        { projetos: 0, comunidades: 0, cidadaos: 0 }
+      )
+    : null;
+  const totalOrDash = (value: number | null) =>
+    value === null ? '—' : value.toLocaleString('pt-PT');
   // Toggle view mode: 'map' or 'grid'
   const [viewMode, setViewMode] = useState<'map' | 'grid'>('map');
 
@@ -172,11 +204,7 @@ export const ExploreWorldView: React.FC<ExploreWorldViewProps> = ({
   const [showOnlyFavorites, setShowOnlyFavorites] = useState(false);
   const [showHistoryModal, setShowHistoryModal] = useState(false);
   const [showReportModal, setShowReportModal] = useState(false);
-  const [historyList, setHistoryList] = useState<CountryData[]>([
-    COUNTRIES_DATA[0], // Portugal
-    COUNTRIES_DATA[3], // Brasil
-    COUNTRIES_DATA[1], // Espanha
-  ]);
+  const [historyList, setHistoryList] = useState<CountryData[]>([]);
 
   // Carousel ref for horizontal scrolling
   const carouselRef = useRef<HTMLDivElement>(null);
@@ -204,7 +232,7 @@ export const ExploreWorldView: React.FC<ExploreWorldViewProps> = ({
   const handleRegionChange = (region: string) => {
     setSelectedRegion(region);
     if (region !== 'all') {
-      const countryInRegion = COUNTRIES_DATA.find((c) => c.region === region);
+      const countryInRegion = countryList.find((c) => c.region === region);
       if (countryInRegion) {
         handleCountryClick(countryInRegion);
       }
@@ -214,7 +242,7 @@ export const ExploreWorldView: React.FC<ExploreWorldViewProps> = ({
   // Filtered and Sorted Countries
   const filteredAndSortedCountries = useMemo(() => {
     // 1. Filter
-    const filtered = COUNTRIES_DATA.filter((country) => {
+    const filtered = countryList.filter((country) => {
       // Search query
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase();
@@ -258,10 +286,10 @@ export const ExploreWorldView: React.FC<ExploreWorldViewProps> = ({
         return b.name.localeCompare(a.name, 'pt-PT');
       }
       if (sortOrder === 'projects-desc') {
-        return b.projectsCount - a.projectsCount;
+        return numbersFor(b).projetos - numbersFor(a).projetos;
       }
       if (sortOrder === 'communities-desc') {
-        return b.communitiesCount - a.communitiesCount;
+        return numbersFor(b).comunidades - numbersFor(a).comunidades;
       }
       if (sortOrder === 'status') {
         const priority: Record<string, number> = { active: 1, 'with-activity': 2, inactive: 3 };
@@ -269,17 +297,14 @@ export const ExploreWorldView: React.FC<ExploreWorldViewProps> = ({
       }
       return 0;
     });
-  }, [searchQuery, selectedRegion, selectedCategory, showOnlyFavorites, favoriteCountryIds, sortOrder]);
+  }, [searchQuery, selectedRegion, selectedCategory, showOnlyFavorites, favoriteCountryIds, sortOrder, territories, countryList]);
 
-  // Total de países ativos exibidos na plataforma e no mapa
-  const TOTAL_ACTIVE_COUNTRIES_COUNT = '128';
-
-  // 5 Quick Stats items for horizontal row
+  // 4 Quick Stats items for horizontal row (números da API)
   const QUICK_STATS = [
     {
       id: 'stat-paises',
       label: 'Países Ativos',
-      value: TOTAL_ACTIVE_COUNTRIES_COUNT,
+      value: territories ? String(territories.length) : '—',
       icon: Globe,
       iconBg: 'bg-[#1455AC]/10 dark:bg-[#1455AC]/20',
       iconColor: 'text-[#1455AC]',
@@ -291,7 +316,7 @@ export const ExploreWorldView: React.FC<ExploreWorldViewProps> = ({
     {
       id: 'stat-projetos',
       label: 'Projetos Ativos',
-      value: '24.651',
+      value: totalOrDash(totals ? totals.projetos : null),
       icon: Sprout,
       iconBg: 'bg-emerald-50/90 dark:bg-emerald-500/10',
       iconColor: 'text-emerald-600',
@@ -303,7 +328,7 @@ export const ExploreWorldView: React.FC<ExploreWorldViewProps> = ({
     {
       id: 'stat-cidadaos',
       label: 'Cidadãos Ativos',
-      value: '7.842.521',
+      value: totalOrDash(totals ? totals.cidadaos : null),
       icon: Users,
       iconBg: 'bg-blue-50/90 dark:bg-blue-500/10',
       iconColor: 'text-blue-600',
@@ -313,25 +338,15 @@ export const ExploreWorldView: React.FC<ExploreWorldViewProps> = ({
       },
     },
     {
-      id: 'stat-parceiros',
-      label: 'Parceiros Globais',
-      value: '3.412',
+      id: 'stat-comunidades',
+      label: 'Comunidades',
+      value: totalOrDash(totals ? totals.comunidades : null),
       icon: HeartHandshake,
       iconBg: 'bg-amber-50/90 dark:bg-amber-500/10',
       iconColor: 'text-amber-600',
       onClick: () => {
         setViewMode('grid');
-      },
-    },
-    {
-      id: 'stat-acoes',
-      label: 'Ações Sustentáveis',
-      value: '2,4M',
-      icon: Leaf,
-      iconBg: 'bg-teal-50/90 dark:bg-teal-500/10',
-      iconColor: 'text-teal-600',
-      onClick: () => {
-        setSelectedCategory('sustentabilidade');
+        setSortOrder('communities-desc');
       },
     },
   ];
@@ -511,7 +526,7 @@ export const ExploreWorldView: React.FC<ExploreWorldViewProps> = ({
           {/* Alinhada horizontalmente com o card de Portugal à direita  */}
           {/* --------------------------------------------------------- */}
           <section className="w-full" id="faixa-estatisticas-rapidas">
-            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3 w-full">
+            <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-4 gap-3 w-full">
               {QUICK_STATS.map((item) => {
                 const Icon = item.icon;
                 return (
@@ -668,13 +683,20 @@ export const ExploreWorldView: React.FC<ExploreWorldViewProps> = ({
                   >
                     <div>
                       <div className="relative h-28 w-full rounded-xl overflow-hidden bg-slate-100 mb-3 dark:bg-slate-800">
-                        <img
-                          src={country.imageUrl}
-                          alt={country.name}
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                          loading="lazy"
-                        />
+                        {country.imageUrl ? (
+                          <img
+                            src={country.imageUrl}
+                            alt={country.name}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full group-hover:scale-105 transition-transform duration-300"
+                            style={{ objectFit: country.imageFit ?? 'cover' }}
+                            loading="lazy"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200 dark:from-slate-800 dark:to-slate-700">
+                            <span className="text-5xl">{country.flag}</span>
+                          </div>
+                        )}
                         <div className="absolute top-2 right-2">
                           <span
                             className={`px-2 py-0.5 text-[9px] font-extrabold rounded-md uppercase tracking-wider ${
@@ -709,7 +731,7 @@ export const ExploreWorldView: React.FC<ExploreWorldViewProps> = ({
                       <div>
                         <span className="text-[10px] text-slate-400 block dark:text-slate-500">Projetos:</span>
                         <span className="font-extrabold text-slate-900 dark:text-slate-50">
-                          {country.projectsCount.toLocaleString('pt-PT')}
+                          {numbersFor(country).projetos.toLocaleString('pt-PT')}
                         </span>
                       </div>
                       <button
@@ -767,7 +789,7 @@ export const ExploreWorldView: React.FC<ExploreWorldViewProps> = ({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
               <div>
                 <h3 className="text-base font-extrabold text-slate-900 font-sans dark:text-slate-50">
-                  Todos os Países (128)
+                  Todos os Países ({filteredAndSortedCountries.length})
                 </h3>
               </div>
 
@@ -858,7 +880,7 @@ export const ExploreWorldView: React.FC<ExploreWorldViewProps> = ({
                 className="flex items-stretch gap-4 overflow-x-auto pb-2 pt-1 scroll-smooth no-scrollbar"
               >
                 {filteredAndSortedCountries.map((country) => {
-                  const isSelected = selectedCountry.id === country.id;
+                  const isSelected = selectedCountry?.id === country.id;
                   return (
                     <div
                       key={`carousel-${country.id}`}
@@ -873,13 +895,20 @@ export const ExploreWorldView: React.FC<ExploreWorldViewProps> = ({
                       <div>
                         {/* Imagem + Badge de Status */}
                         <div className="relative h-28 w-full rounded-lg overflow-hidden bg-slate-100 mb-2.5 shadow-2xs dark:bg-slate-800">
-                          <img
-                            src={country.imageUrl}
-                            alt={country.name}
-                            referrerPolicy="no-referrer"
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                            loading="lazy"
-                          />
+                          {country.imageUrl ? (
+                            <img
+                              src={country.imageUrl}
+                              alt={country.name}
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full group-hover:scale-105 transition-transform duration-300"
+                              style={{ objectFit: country.imageFit ?? 'cover' }}
+                              loading="lazy"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200 dark:from-slate-800 dark:to-slate-700">
+                              <span className="text-5xl">{country.flag}</span>
+                            </div>
+                          )}
                           <div className="absolute top-2 right-2">
                             <span
                               className={`px-2 py-0.5 text-[8.5px] font-black rounded-md uppercase tracking-wider shadow-xs ${
@@ -912,13 +941,13 @@ export const ExploreWorldView: React.FC<ExploreWorldViewProps> = ({
                           <div>
                             <p className="text-[9.5px] font-semibold text-slate-400 dark:text-slate-500">Projetos</p>
                             <p className="font-extrabold text-slate-900 truncate dark:text-slate-50">
-                              {country.projectsCount.toLocaleString('pt-PT')}
+                              {numbersFor(country).projetos.toLocaleString('pt-PT')}
                             </p>
                           </div>
                           <div>
                             <p className="text-[9.5px] font-semibold text-slate-400 dark:text-slate-500">Comunidades</p>
                             <p className="font-extrabold text-slate-900 truncate dark:text-slate-50">
-                              {(country.communitiesCount || 0).toLocaleString('pt-PT')}
+                              {numbersFor(country).comunidades.toLocaleString('pt-PT')}
                             </p>
                           </div>
                         </div>
@@ -958,7 +987,8 @@ export const ExploreWorldView: React.FC<ExploreWorldViewProps> = ({
 
           {/* 1. Card de Destaque do País Selecionado (ex: Portugal) */}
           {(() => {
-            const featuredCountry = selectedCountry || COUNTRIES_DATA[0];
+            const featuredCountry = selectedCountry ?? countryList[0] ?? null;
+            if (!featuredCountry) return null;
             const isPortugal = featuredCountry.id === 'portugal';
             const shortDesc = isPortugal
               ? 'Portugal é o primeiro país ativo da VILA. Iniciativas, comunidades e projetos que estão a transformar o país.'
@@ -986,12 +1016,19 @@ export const ExploreWorldView: React.FC<ExploreWorldViewProps> = ({
 
                   {/* Imagem de Capa Abaixo (tamanho moderado, cantos arredondados, sem texto sobreposto) */}
                   <div className="relative w-full h-32 rounded-xl overflow-hidden mb-3 bg-slate-100 shadow-2xs dark:bg-slate-800">
-                    <img
-                      src={featuredCountry.imageUrl}
-                      alt={featuredCountry.name}
-                      className="w-full h-full object-cover group-hover/feat:scale-105 transition-transform duration-500"
-                      referrerPolicy="no-referrer"
-                    />
+                    {featuredCountry.imageUrl ? (
+                      <img
+                        src={featuredCountry.imageUrl}
+                        alt={featuredCountry.name}
+                        className="w-full h-full group-hover/feat:scale-105 transition-transform duration-500"
+                        style={{ objectFit: featuredCountry.imageFit ?? 'cover' }}
+                        referrerPolicy="no-referrer"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200 dark:from-slate-800 dark:to-slate-700">
+                        <span className="text-6xl">{featuredCountry.flag}</span>
+                      </div>
+                    )}
                   </div>
 
                   {/* Texto Descritivo Curto Abaixo da Imagem */}
@@ -999,7 +1036,7 @@ export const ExploreWorldView: React.FC<ExploreWorldViewProps> = ({
                     {shortDesc}
                   </p>
 
-                  {/* As 4 Estatísticas em LISTA VERTICAL SIMPLES (sem caixas/grid quadrado) */}
+                  {/* As 2 Estatísticas em LISTA VERTICAL SIMPLES (sem caixas/grid quadrado) */}
                   <div className="divide-y divide-slate-100 border-t border-b border-slate-100 py-0.5 mb-4 dark:divide-slate-800 dark:border-slate-800">
                     {/* Linha 1: Projetos Ativos */}
                     <div className="flex items-center justify-between py-2 text-xs">
@@ -1008,7 +1045,7 @@ export const ExploreWorldView: React.FC<ExploreWorldViewProps> = ({
                         <span className="font-medium text-[11.5px]">Projetos Ativos</span>
                       </div>
                       <span className="font-bold text-slate-900 font-sans text-xs dark:text-slate-50">
-                        {formatWithDot(featuredCountry.projectsCount)}
+                        {formatWithDot(featuredStats ? featuredStats.projetos : featuredCountry.projectsCount)}
                       </span>
                     </div>
 
@@ -1019,29 +1056,11 @@ export const ExploreWorldView: React.FC<ExploreWorldViewProps> = ({
                         <span className="font-medium text-[11.5px]">Comunidades</span>
                       </div>
                       <span className="font-bold text-slate-900 font-sans text-xs dark:text-slate-50">
-                        {formatWithDot(featuredCountry.communitiesCount || 532760)}
-                      </span>
-                    </div>
-
-                    {/* Linha 3: Parceiros */}
-                    <div className="flex items-center justify-between py-2 text-xs">
-                      <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
-                        <Handshake className="w-3.5 h-3.5 text-[#F58300] shrink-0" />
-                        <span className="font-medium text-[11.5px]">Parceiros</span>
-                      </div>
-                      <span className="font-bold text-slate-900 font-sans text-xs dark:text-slate-50">
-                        {isPortugal ? '312' : formatWithDot(Math.round(featuredCountry.projectsCount * 0.28 || 84))}
-                      </span>
-                    </div>
-
-                    {/* Linha 4: Iniciativas */}
-                    <div className="flex items-center justify-between py-2 text-xs">
-                      <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
-                        <Leaf className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                        <span className="font-medium text-[11.5px]">Iniciativas</span>
-                      </div>
-                      <span className="font-bold text-slate-900 font-sans text-xs dark:text-slate-50">
-                        {isPortugal ? '86' : (featuredCountry.initiatives?.length ? String(featuredCountry.initiatives.length) : '86')}
+                        {formatWithDot(
+                          featuredStats
+                            ? featuredStats.comunidades
+                            : featuredCountry.communitiesCount || 532760
+                        )}
                       </span>
                     </div>
                   </div>
@@ -1142,7 +1161,11 @@ export const ExploreWorldView: React.FC<ExploreWorldViewProps> = ({
               {/* 3 Mini-cards com Imagem, Nome do local, Categoria e Métrica */}
               <div className="flex flex-col gap-2.5 mt-3">
                 {DISCOVER_WORLD_ITEMS.map((item) => {
-                  const targetCountry = COUNTRIES_DATA.find((c) => c.id === item.id);
+                  const targetCountry = countryList.find((c) => c.code === item.id);
+                  const itemStats = targetCountry ? territoryStats(territories, targetCountry.code) : null;
+                  const metric = itemStats
+                    ? `${itemStats[item.metricField].toLocaleString('pt-PT')} ${item.metricLabel}`
+                    : 'A carregar…';
                   return (
                     <div
                       key={`discover-${item.id}`}
@@ -1177,7 +1200,7 @@ export const ExploreWorldView: React.FC<ExploreWorldViewProps> = ({
                         </div>
                         <p className="text-[11px] font-semibold text-slate-500 flex items-center gap-1 dark:text-slate-400">
                           <Sprout className="w-3 h-3 text-emerald-500 shrink-0" />
-                          <span className="truncate">{item.metric}</span>
+                          <span className="truncate">{metric}</span>
                         </p>
                       </div>
                     </div>

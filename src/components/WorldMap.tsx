@@ -4,10 +4,11 @@ import { feature, mesh } from 'topojson-client';
 import worldData from 'world-atlas/countries-110m.json';
 import { Plus, Minus, Crosshair, Box, ArrowRight, X, FolderKanban, Users } from 'lucide-react';
 import { CountryData } from '../types';
-import { COUNTRIES_DATA } from '../data/countriesData';
+import { useCountryList } from '../lib/countryList';
+import { useTerritories, useTerritoryStats } from '../lib/territories';
 
 interface WorldMapProps {
-  selectedCountry: CountryData;
+  selectedCountry: CountryData | null;
   onSelectCountry: (country: CountryData) => void;
   onExploreCountry: (country: CountryData) => void;
   className?: string;
@@ -16,155 +17,21 @@ interface WorldMapProps {
   initialZoom?: number;
 }
 
-// Geographic coordinates for accurate pins and projection matching the global map
+// Metadados geográficos dos pins do mapa. As contagens (projetos,
+// comunidades) e o nome/bandeira vêm da API.
 export const MAP_PINS = [
-  // 1. Territórios Ativos
-  {
-    id: 'portugal',
-    name: 'Portugal',
-    code: 'PT',
-    flag: '🇵🇹',
-    status: 'active' as const,
-    statusLabel: 'ATIVO',
-    projectsCount: 1284,
-    communitiesCount: 532760,
-    lng: -8.2245,
-    lat: 39.3999,
-  },
-  // 2. Territórios com Atividade
-  {
-    id: 'brasil',
-    name: 'Brasil',
-    code: 'BR',
-    flag: '🇧🇷',
-    status: 'with-activity' as const,
-    statusLabel: 'COM ATIVIDADE',
-    projectsCount: 1542,
-    communitiesCount: 892130,
-    lng: -48.0,
-    lat: -14.5,
-  },
-  {
-    id: 'espanha',
-    name: 'Espanha',
-    code: 'ES',
-    flag: '🇪🇸',
-    status: 'with-activity' as const,
-    statusLabel: 'COM ATIVIDADE',
-    projectsCount: 890,
-    communitiesCount: 340000,
-    lng: -3.7038,
-    lat: 40.4168,
-  },
-  {
-    id: 'angola',
-    name: 'Angola',
-    code: 'AO',
-    flag: '🇦🇴',
-    status: 'with-activity' as const,
-    statusLabel: 'COM ATIVIDADE',
-    projectsCount: 420,
-    communitiesCount: 180000,
-    lng: 17.8739,
-    lat: -11.2027,
-  },
-  {
-    id: 'cabo-verde',
-    name: 'Cabo Verde',
-    code: 'CV',
-    flag: '🇨🇻',
-    status: 'with-activity' as const,
-    statusLabel: 'COM ATIVIDADE',
-    projectsCount: 215,
-    communitiesCount: 75000,
-    lng: -23.5133,
-    lat: 14.933,
-  },
-  {
-    id: 'mocambique',
-    name: 'Moçambique',
-    code: 'MZ',
-    flag: '🇲🇿',
-    status: 'with-activity' as const,
-    statusLabel: 'COM ATIVIDADE',
-    projectsCount: 310,
-    communitiesCount: 110000,
-    lng: 35.5296,
-    lat: -18.6657,
-  },
-  {
-    id: 'eua',
-    name: 'Estados Unidos',
-    code: 'US',
-    flag: '🇺🇸',
-    status: 'with-activity' as const,
-    statusLabel: 'COM ATIVIDADE',
-    projectsCount: 1120,
-    communitiesCount: 420000,
-    lng: -98.5795,
-    lat: 39.8283,
-  },
-  {
-    id: 'africa-sul',
-    name: 'África do Sul',
-    code: 'ZA',
-    flag: '🇿🇦',
-    status: 'with-activity' as const,
-    statusLabel: 'COM ATIVIDADE',
-    projectsCount: 280,
-    communitiesCount: 95000,
-    lng: 24.5,
-    lat: -29.5,
-  },
-  {
-    id: 'japao',
-    name: 'Japão',
-    code: 'JP',
-    flag: '🇯🇵',
-    status: 'with-activity' as const,
-    statusLabel: 'COM ATIVIDADE',
-    projectsCount: 432,
-    communitiesCount: 156320,
-    lng: 138.2529,
-    lat: 36.2048,
-  },
-  {
-    id: 'australia',
-    name: 'Austrália',
-    code: 'AU',
-    flag: '🇦🇺',
-    status: 'with-activity' as const,
-    statusLabel: 'COM ATIVIDADE',
-    projectsCount: 340,
-    communitiesCount: 124000,
-    lng: 133.7751,
-    lat: -25.2744,
-  },
-  // 3. Em Mapeamento
-  {
-    id: 'india',
-    name: 'Índia',
-    code: 'IN',
-    flag: '🇮🇳',
-    status: 'inactive' as const,
-    statusLabel: 'EM MAPEAMENTO',
-    projectsCount: 940,
-    communitiesCount: 380000,
-    lng: 78.9629,
-    lat: 20.5937,
-  },
-  {
-    id: 'canada',
-    name: 'Canadá',
-    code: 'CA',
-    flag: '🇨🇦',
-    status: 'inactive' as const,
-    statusLabel: 'EM MAPEAMENTO',
-    projectsCount: 180,
-    communitiesCount: 65000,
-    lng: -106.3468,
-    lat: 56.1304,
-  },
+  { id: 'portugal', code: 'PT', status: 'active' as const, statusLabel: 'ATIVO', lng: -8.2245, lat: 39.3999 },
+  { id: 'brasil', code: 'BR', status: 'with-activity' as const, statusLabel: 'COM ATIVIDADE', lng: -48.0, lat: -14.5 },
+  { id: 'espanha', code: 'ES', status: 'with-activity' as const, statusLabel: 'COM ATIVIDADE', lng: -3.7038, lat: 40.4168 },
+  { id: 'angola', code: 'AO', status: 'with-activity' as const, statusLabel: 'COM ATIVIDADE', lng: 17.8739, lat: -11.2027 },
+  { id: 'cabo-verde', code: 'CV', status: 'with-activity' as const, statusLabel: 'COM ATIVIDADE', lng: -23.5133, lat: 14.933 },
+  { id: 'mocambique', code: 'MZ', status: 'with-activity' as const, statusLabel: 'COM ATIVIDADE', lng: 35.5296, lat: -18.6657 },
+  { id: 'eua', code: 'US', status: 'with-activity' as const, statusLabel: 'COM ATIVIDADE', lng: -98.5795, lat: 39.8283 },
+  { id: 'africa-sul', code: 'ZA', status: 'with-activity' as const, statusLabel: 'COM ATIVIDADE', lng: 24.5, lat: -29.5 },
+  { id: 'japao', code: 'JP', status: 'with-activity' as const, statusLabel: 'COM ATIVIDADE', lng: 138.2529, lat: 36.2048 },
+  { id: 'australia', code: 'AU', status: 'with-activity' as const, statusLabel: 'COM ATIVIDADE', lng: 133.7751, lat: -25.2744 },
+  { id: 'india', code: 'IN', status: 'inactive' as const, statusLabel: 'EM MAPEAMENTO', lng: 78.9629, lat: 20.5937 },
+  { id: 'canada', code: 'CA', status: 'inactive' as const, statusLabel: 'EM MAPEAMENTO', lng: -106.3468, lat: 56.1304 },
 ];
 
 // Bandeira real do país (imagem) com fallback para o emoji em caso de erro de rede
@@ -198,10 +65,22 @@ export const WorldMap: React.FC<WorldMapProps> = ({
   const [is3DMode, setIs3DMode] = useState(false);
   const [isPopupDismissed, setIsPopupDismissed] = useState(false);
 
+  const countryList = useCountryList();
+  const territories = useTerritories();
+
+  // País efectivamente seleccionado (fallback para o primeiro da API enquanto carrega).
+  const effectiveSelected: CountryData | null =
+    selectedCountry ?? (countryList && countryList.length ? countryList[0] : null);
+
+  // Contagens reais do país no painel do mapa (vêm da API).
+  const stats = useTerritoryStats(effectiveSelected?.code ?? null);
+  const projetos = stats ? stats.projetos : (effectiveSelected?.projectsCount ?? 0);
+  const comunidades = stats ? stats.comunidades : (effectiveSelected?.communitiesCount ?? 0);
+
   // Whenever selectedCountry changes, re-open popup
   React.useEffect(() => {
     setIsPopupDismissed(false);
-  }, [selectedCountry.id]);
+  }, [effectiveSelected?.id]);
 
   const handleZoomIn = () => setZoomLevel((prev) => Math.min(prev + 0.15, 1.8));
   const handleZoomOut = () => setZoomLevel((prev) => Math.max(prev - 0.15, 0.7));
@@ -258,11 +137,21 @@ export const WorldMap: React.FC<WorldMapProps> = ({
     const bordersD = pathGenerator(bordersMesh) || '';
     const ptD = ptFeature ? pathGenerator(ptFeature) || '' : '';
 
-    // Calculate projected positions for all pins
+    // Calculate projected positions for all pins (contagens e nomes da API)
     const pins = MAP_PINS.map((pin) => {
+      const row = territories?.find((t) => t.iso2 === pin.code.toUpperCase());
+      const cd = countryList?.find((c) => c.code === pin.code.toUpperCase());
+      const enriched = {
+        ...pin,
+        name: cd?.name ?? row?.nome ?? pin.code,
+        code: pin.code,
+        flag: cd?.flag ?? '',
+        projectsCount: row ? row.projetos : (cd?.projectsCount ?? 0),
+        communitiesCount: row ? row.comunidades : (cd?.communitiesCount ?? 0),
+      };
       const coords = proj([pin.lng, pin.lat]);
       return {
-        ...pin,
+        ...enriched,
         x: coords ? coords[0] : 0,
         y: coords ? coords[1] : 0,
       };
@@ -278,36 +167,38 @@ export const WorldMap: React.FC<WorldMapProps> = ({
       portugalPos: { x: ptCoords[0], y: ptCoords[1] },
       projection: proj,
     };
-  }, []);
+  }, [territories, countryList]);
 
   // Compute active target pin position for wave pulses & popup
   const activePinPos = useMemo(() => {
+    if (!effectiveSelected) return { x: portugalPos.x, y: portugalPos.y };
     // 1. Direct match by ID in projected pins
     const found = projectedPins.find(
-      (p) => p.id === selectedCountry.id || p.name.toLowerCase() === selectedCountry.name.toLowerCase()
+      (p) => p.id === effectiveSelected.id || p.name.toLowerCase() === effectiveSelected.name.toLowerCase()
     );
     if (found) {
       return { x: found.x, y: found.y };
     }
 
     // 2. Try mapPos percentage in selectedCountry
-    if (selectedCountry.mapPos) {
+    if (effectiveSelected.mapPos) {
       return {
-        x: (selectedCountry.mapPos.x / 100) * 1180,
-        y: (selectedCountry.mapPos.y / 100) * 580,
+        x: (effectiveSelected.mapPos.x / 100) * 1180,
+        y: (effectiveSelected.mapPos.y / 100) * 580,
       };
     }
 
     // Fallback to Portugal
     return { x: portugalPos.x, y: portugalPos.y };
-  }, [selectedCountry, projectedPins, portugalPos]);
+  }, [effectiveSelected, projectedPins, portugalPos]);
 
   // Determine pulse ring color based on selectedCountry status
   const ringColor = useMemo(() => {
-    if (selectedCountry.status === 'active') return '#10B981';
-    if (selectedCountry.status === 'with-activity') return '#1264FF';
+    const status = effectiveSelected?.status;
+    if (status === 'active') return '#10B981';
+    if (status === 'with-activity') return '#1264FF';
     return '#94A3B8';
-  }, [selectedCountry.status]);
+  }, [effectiveSelected?.status]);
 
   // Determine popup coordinates:
   // If pin is in the right area (x > 720), position popup on the LEFT of the pin with right-facing arrow
@@ -317,6 +208,14 @@ export const WorldMap: React.FC<WorldMapProps> = ({
   const pinYPercent = (activePinPos.y / 580) * 100;
   // Clamped Y position so popup stays visible inside SVG bounds
   const clampedYPercent = Math.max(16, Math.min(84, pinYPercent));
+
+  if (!effectiveSelected) {
+    return (
+      <div className="w-full h-full flex items-center justify-center text-sm text-slate-400">
+        A carregar países...
+      </div>
+    );
+  }
 
   return (
     <div
@@ -396,7 +295,7 @@ export const WorldMap: React.FC<WorldMapProps> = ({
 
         {/* Dynamic Map Pins Layer matching precise geographic coordinates */}
         {projectedPins.map((pin) => {
-          const isSelected = selectedCountry.id === pin.id || selectedCountry.name.toLowerCase() === pin.name.toLowerCase();
+          const isSelected = effectiveSelected?.id === pin.id || effectiveSelected?.name?.toLowerCase() === pin.name.toLowerCase();
           const isActiveGreen = pin.status === 'active';
           const isActivityBlue = pin.status === 'with-activity';
 
@@ -411,25 +310,27 @@ export const WorldMap: React.FC<WorldMapProps> = ({
                 isSelected ? 'z-30 scale-110' : 'z-20 hover:scale-125'
               }`}
               onClick={() => {
-                const matched = COUNTRIES_DATA.find(
-                  (c) => c.id === pin.id || c.name.toLowerCase() === pin.name.toLowerCase()
-                ) || {
-                  id: pin.id,
-                  name: pin.name,
-                  code: pin.code,
-                  flag: pin.flag,
-                  status: pin.status,
-                  statusLabel: pin.statusLabel,
-                  projectsCount: pin.projectsCount,
-                  communitiesCount: pin.communitiesCount,
-                  citizensCount: pin.communitiesCount * 2,
-                  imageUrl: 'https://images.unsplash.com/photo-1555881400-74d7acaacd8b?auto=format&fit=crop&w=800&q=80',
-                  description: `Iniciativas de sustentabilidade e desenvolvimento comunitário em ${pin.name}.`,
-                  capital: pin.name,
-                  region: 'Global',
-                  mapPos: { x: (pin.x / 1180) * 100, y: (pin.y / 580) * 100 },
-                  initiatives: ['Desenvolvimento Local Sustentável', 'Educação Comunitária'],
-                };
+                const matched =
+                  countryList?.find(
+                    (c) => c.code === pin.code || c.id === pin.id || c.name.toLowerCase() === pin.name.toLowerCase()
+                  ) ?? {
+                    id: pin.id,
+                    name: pin.name,
+                    code: pin.code,
+                    flag: pin.flag,
+                    status: pin.status,
+                    statusLabel: pin.statusLabel,
+                    projectsCount: pin.projectsCount,
+                    communitiesCount: pin.communitiesCount,
+                    citizensCount: pin.communitiesCount * 2,
+                    imageUrl: '',
+                    imageFit: 'contain' as const,
+                    description: `Iniciativas de sustentabilidade e desenvolvimento comunitário em ${pin.name}.`,
+                    capital: '',
+                    region: 'Outros',
+                    mapPos: { x: (pin.x / 1180) * 100, y: (pin.y / 580) * 100 },
+                    initiatives: [],
+                  };
                 onSelectCountry(matched);
               }}
               id={`map-pin-${pin.id}`}
@@ -506,9 +407,9 @@ export const WorldMap: React.FC<WorldMapProps> = ({
             {/* Faixa de cor do estado no topo */}
             <div
               className={`h-1 w-full ${
-                selectedCountry.status === 'active'
+                effectiveSelected?.status === 'active'
                   ? 'bg-emerald-500'
-                  : selectedCountry.status === 'with-activity'
+                  : effectiveSelected?.status === 'with-activity'
                   ? 'bg-[#1455AC]'
                   : 'bg-slate-400'
               }`}
@@ -520,19 +421,19 @@ export const WorldMap: React.FC<WorldMapProps> = ({
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div className="w-9 h-9 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 flex items-center justify-center shrink-0 overflow-hidden">
                     <CountryFlag
-                      code={selectedCountry.code}
-                      flag={selectedCountry.flag}
+                      code={effectiveSelected?.code}
+                      flag={effectiveSelected?.flag ?? ''}
                       className="w-7 h-5"
                     />
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
                       <span className="text-[9.5px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider shrink-0">
-                        {selectedCountry.code}
+                        {effectiveSelected?.code}
                       </span>
                     </div>
                     <h3 className="text-sm font-bold text-slate-900 tracking-tight font-sans truncate leading-tight dark:text-slate-50">
-                      {selectedCountry.name}
+                      {effectiveSelected?.name}
                     </h3>
                   </div>
                 </div>
@@ -540,16 +441,16 @@ export const WorldMap: React.FC<WorldMapProps> = ({
                 <div className="flex items-center gap-1 shrink-0">
                   <span
                     className={`text-[9px] font-bold px-1.5 py-0.5 rounded-md uppercase tracking-wide ${
-                      selectedCountry.status === 'active'
+                      effectiveSelected?.status === 'active'
                         ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
-                        : selectedCountry.status === 'with-activity'
+                        : effectiveSelected?.status === 'with-activity'
                         ? 'bg-blue-50 dark:bg-blue-500/10 text-[#1455AC] dark:text-blue-400'
                         : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
                     }`}
                   >
-                    {selectedCountry.status === 'active'
+                    {effectiveSelected?.status === 'active'
                       ? 'Ativo'
-                      : selectedCountry.status === 'with-activity'
+                      : effectiveSelected?.status === 'with-activity'
                       ? 'Atividade'
                       : 'Mapeamento'}
                   </span>
@@ -575,7 +476,7 @@ export const WorldMap: React.FC<WorldMapProps> = ({
                     Projetos
                   </span>
                   <span className="text-[13px] font-black text-slate-900 tabular-nums tracking-tight dark:text-slate-50">
-                    {selectedCountry.projectsCount.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')}
+                    {projetos.toLocaleString('pt-PT')}
                   </span>
                 </div>
                 <div className="flex items-center justify-between px-2 py-1.5 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors">
@@ -584,7 +485,7 @@ export const WorldMap: React.FC<WorldMapProps> = ({
                     Comunidades
                   </span>
                   <span className="text-[13px] font-black text-slate-900 tabular-nums tracking-tight dark:text-slate-50">
-                    {selectedCountry.communitiesCount.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')}
+                    {comunidades.toLocaleString('pt-PT')}
                   </span>
                 </div>
               </div>
@@ -593,10 +494,10 @@ export const WorldMap: React.FC<WorldMapProps> = ({
               <div className="mt-2.5">
                 <button
                   type="button"
-                  onClick={() => onExploreCountry(selectedCountry)}
+                  onClick={() => { if (effectiveSelected) onExploreCountry(effectiveSelected); }}
                   className="w-full py-2 rounded-xl bg-[#1455AC] hover:bg-[#0F448A] text-white text-[11.5px] font-bold shadow-xs hover:shadow-sm transition-all inline-flex items-center justify-center gap-1.5 cursor-pointer group/cta"
                 >
-                  <span>Explorar {selectedCountry.name}</span>
+                  <span>Explorar {effectiveSelected.name}</span>
                   <ArrowRight className="w-3.5 h-3.5 group-hover/cta:translate-x-0.5 transition-transform" />
                 </button>
               </div>

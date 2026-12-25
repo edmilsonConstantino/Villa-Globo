@@ -11,6 +11,8 @@ export interface CountryData {
   communitiesCount: number;
   citizensCount: number;
   imageUrl: string;
+  /** 'contain' para bandeiras, 'cover' para fotos. Sem valor = 'cover'. */
+  imageFit?: 'cover' | 'contain';
   description: string;
   capital: string;
   region: string;

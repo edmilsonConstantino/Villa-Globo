@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
-import { X, Sparkles, Send, Bot, User, Globe, Compass } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { X, Sparkles, Send, Bot, User } from 'lucide-react';
+import { api, ApiError, type AiSource } from '../lib/api';
+import { AiSources } from './VilaAiView';
 
 interface VilaAiChatModalProps {
   isOpen: boolean;
@@ -12,31 +14,39 @@ interface Message {
   sender: 'ai' | 'user';
   text: string;
   time: string;
+  sources?: AiSource[];
   suggestions?: string[];
 }
 
+const WELCOME_MESSAGE: Message = {
+  id: 'msg-1',
+  sender: 'ai',
+  text: 'Olá! Sou a VILA AI. Pergunta-me sobre projetos e comunidades publicados na VILA.',
+  time: 'Agora',
+  suggestions: [
+    'O que posso fazer em Lisboa?',
+    'Como criar uma comunidade na VILA?',
+    'Quais os projetos publicados em Portugal?',
+  ],
+};
+
 export const VilaAiChatModal: React.FC<VilaAiChatModalProps> = ({ isOpen, onClose }) => {
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      id: 'msg-1',
-      sender: 'ai',
-      text: 'Olá! Sou a VILA AI, o seu assistente inteligente para descobrir iniciativas, projetos e comunidades em todo o mundo. Como posso ajudar hoje?',
-      time: 'Agora',
-      suggestions: [
-        'Quais são os projetos ativos em Portugal?',
-        'Como posso registar uma nova vila/comunidade?',
-        'Mostrar iniciativas de impacto ambiental no Brasil',
-      ],
-    },
-  ]);
+  const [messages, setMessages] = useState<Message[]>([WELCOME_MESSAGE]);
   const [inputText, setInputText] = useState('');
   const [isTyping, setIsTyping] = useState(false);
+  const [conversaId, setConversaId] = useState<string | null>(null);
+
+  const endRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (isOpen) endRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [isOpen, messages, isTyping]);
 
   if (!isOpen) return null;
 
-  const handleSend = (textToSend?: string) => {
-    const query = textToSend || inputText;
-    if (!query.trim()) return;
+  const handleSend = async (textToSend?: string) => {
+    const query = (textToSend ?? inputText).trim();
+    if (!query || isTyping) return;
 
     const userMsg: Message = {
       id: `user-${Date.now()}`,
@@ -49,35 +59,31 @@ export const VilaAiChatModal: React.FC<VilaAiChatModalProps> = ({ isOpen, onClos
     setInputText('');
     setIsTyping(true);
 
-    // Simulate AI response customized to VILA platform knowledge
-    setTimeout(() => {
-      let replyText = '';
-      const lower = query.toLowerCase();
-
-      if (lower.includes('portugal')) {
-        replyText =
-          'Portugal conta atualmente com 1.284 projetos ativos e 532.760 cidadãos engajados! Os destaques incluem "Aldeias Inteligentes & Sustentáveis", "Preservação dos Oceanos Atlânticos" e o programa de recuperação do Alentejo.';
-      } else if (lower.includes('brasil')) {
-        replyText =
-          'O Brasil possui 1.542 projetos ativos com grande foco em bioeconomia na Amazónia, hortas comunitárias urbanas e centros educativos de inclusão digital.';
-      } else if (lower.includes('registar') || lower.includes('criar')) {
-        replyText =
-          'Para registar uma nova vila ou iniciativa comunitária, clique no botão "Criar Conta" na barra lateral e aceda à aba "Eventos & Projetos" para submeter uma proposta.';
-      } else {
-        replyText =
-          `Compreendi a sua pergunta sobre "${query}". A plataforma VILA conecta hoje mais de 128 países e 7,8 milhões de cidadãos. Recomendo explorar o mapa interativo ou a secção de Impacto Global para dados detalhados.`;
-      }
+    try {
+      const { data } = await api.ai(query, conversaId);
+      if (data.conversa_id) setConversaId(data.conversa_id);
 
       const aiMsg: Message = {
         id: `ai-${Date.now()}`,
         sender: 'ai',
-        text: replyText,
+        text: data.resposta,
         time: 'Agora',
+        sources: data.fontes,
+        suggestions: data.sugestoes,
       };
-
       setMessages((prev) => [...prev, aiMsg]);
+    } catch (err) {
+      const texto =
+        err instanceof ApiError
+          ? err.message
+          : 'Não foi possível falar com a VILA AI. Verifica a ligação e tenta outra vez.';
+      setMessages((prev) => [
+        ...prev,
+        { id: `ai-erro-${Date.now()}`, sender: 'ai', text: texto, time: 'Agora' },
+      ]);
+    } finally {
       setIsTyping(false);
-    }, 900);
+    }
   };
 
   return (
@@ -98,15 +104,16 @@ export const VilaAiChatModal: React.FC<VilaAiChatModalProps> = ({ isOpen, onClos
               <Sparkles className="w-5 h-5 text-amber-300" />
             </div>
             <div>
-              <h3 className="text-base font-bold font-sans">VILA AI Assistant</h3>
+              <h3 className="text-base font-bold font-sans">VILA AI</h3>
               <p className="text-[11px] text-white/80 flex items-center gap-1.5 font-sans">
                 <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                Inteligência Coletiva Global
+                Responde com dados publicados
               </p>
             </div>
           </div>
 
           <button
+            type="button"
             onClick={onClose}
             className="p-1.5 rounded-lg bg-black/10 hover:bg-black/20 text-white transition-colors cursor-pointer"
             aria-label="Fechar VILA AI"
@@ -141,7 +148,10 @@ export const VilaAiChatModal: React.FC<VilaAiChatModalProps> = ({ isOpen, onClos
                     : 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-50 border border-slate-200 dark:border-slate-700 rounded-tl-xs shadow-xs'
                 }`}
               >
-                <p>{msg.text}</p>
+                <p className="whitespace-pre-line">{msg.text}</p>
+
+                {msg.sources && <AiSources sources={msg.sources} />}
+
                 <span
                   className={`text-[9px] block mt-1 ${
                     msg.sender === 'user' ? 'text-blue-100 text-right' : 'text-slate-400 dark:text-slate-500'
@@ -150,15 +160,16 @@ export const VilaAiChatModal: React.FC<VilaAiChatModalProps> = ({ isOpen, onClos
                   {msg.time}
                 </span>
 
-                {/* Suggestions Pills if any */}
-                {msg.suggestions && (
+                {msg.suggestions && msg.suggestions.length > 0 && (
                   <div className="mt-3 pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
                     <p className="text-[10px] font-bold text-slate-500 dark:text-slate-400">Perguntas sugeridas:</p>
                     {msg.suggestions.map((sug, i) => (
                       <button
                         key={i}
+                        type="button"
                         onClick={() => handleSend(sug)}
-                        className="w-full text-left text-[11px] p-1.5 px-2.5 rounded-lg bg-slate-50 dark:bg-slate-800 hover:bg-[#1455AC]/10 text-[#1455AC] font-medium transition-colors block border border-slate-200/80 dark:border-slate-700 cursor-pointer"
+                        disabled={isTyping}
+                        className="w-full text-left text-[11px] p-1.5 px-2.5 rounded-lg bg-slate-50 dark:bg-slate-800 hover:bg-[#1455AC]/10 text-[#1455AC] font-medium transition-colors block border border-slate-200/80 dark:border-slate-700 cursor-pointer disabled:opacity-60"
                       >
                         {sug}
                       </button>
@@ -174,29 +185,32 @@ export const VilaAiChatModal: React.FC<VilaAiChatModalProps> = ({ isOpen, onClos
               <div className="w-2 h-2 rounded-full bg-[#1455AC] animate-bounce" />
               <div className="w-2 h-2 rounded-full bg-[#f58300] animate-bounce [animation-delay:0.2s]" />
               <div className="w-2 h-2 rounded-full bg-[#1455AC] animate-bounce [animation-delay:0.4s]" />
-              <span>VILA AI está a processar...</span>
+              <span>A VILA AI está a procurar...</span>
             </div>
           )}
+
+          <div ref={endRef} />
         </div>
 
         {/* Input Bar */}
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            handleSend();
+            void handleSend();
           }}
           className="p-3 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-700 flex items-center gap-2"
         >
           <input
             type="text"
-            placeholder="Pergunte à VILA AI sobre países, projetos..."
+            placeholder="Pergunta à VILA AI sobre projetos e comunidades..."
             value={inputText}
+            maxLength={500}
             onChange={(e) => setInputText(e.target.value)}
             className="flex-1 px-3.5 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl outline-none focus:border-[#1455AC] text-slate-900 dark:text-slate-50 font-sans"
           />
           <button
             type="submit"
-            disabled={!inputText.trim()}
+            disabled={!inputText.trim() || isTyping}
             className="p-2.5 rounded-xl bg-[#1455AC] text-white disabled:opacity-40 hover:bg-[#0F448A] transition-colors cursor-pointer"
             aria-label="Enviar mensagem"
           >

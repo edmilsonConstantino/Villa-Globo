@@ -1,0 +1,102 @@
+VILA Global
+Technical Blueprint v1.0
+Objetivo
+Landing principal da VILA.
+Fluxo:
+Mundo↓País↓Região↓Território↓Município↓Freguesia↓Módulos
+Stack Recomendada
+Frontend:  Next.js 15  React 19  TypeScriptUI:  Tailwind CSS  Shadcn UIMaps:  Mapbox GL JSIcons:  Lucide ReactCharts:  RechartsState:  ZustandBackend:  SupabaseAuthentication:  Supabase AuthStorage:  Supabase Storage
+Estrutura da Página
+┌──────────────────────────────┐│ Sidebar                      │├──────────────────────────────┤│ Header                       │├──────────────────────────────┤│ Hero + World Map             │├──────────────────────────────┤│ Continentes                  │├──────────────────────────────┤│ Países em Destaque           │├──────────────────────────────┤│ O que pode fazer na VILA     │├──────────────────────────────┤│ Footer                       │└──────────────────────────────┘
+Layout
+Sidebar:width: 280pxContent:flex: 1Right Panel:420pxContainer:max-width: 1920pxPadding:24pxGap:24pxBorder Radius:24px
+Sidebar
+Componente
+&lt;VilaSidebar /&gt;
+Itens:
+Explorar o MundoPaísesRegiõesProjetos GlobaisComunidadesIndicadores GlobaisParceirosSobre a VILA
+Header
+&lt;VilaHeader /&gt;
+Estrutura:
+SearchLanguage SelectorTheme ToggleNotificationsProfile
+Search
+&lt;SearchInput /&gt;
+Placeholder:
+Pesquisar países, regiões,projetos, comunidades...
+Hero Section
+&lt;GlobalExplorerHero /&gt;
+World Map
+Componente principal:
+&lt;WorldMap /&gt;
+Tecnologia:
+Mapbox GL
+Mapa Flat
+Não usar:
+3D GlobeGoogle EarthCesium
+Usar:
+Flat Vector Map
+Estilo:
+Background:#FFFFFFOcean:#F7F9FCBorders:#E5E7EBHover:#2563EBSelected:#22C55E
+Continentes
+Cores:
+Europe:#A7C7FFAfrica:#FFD67AAsia:#C6B4FFNorthAmerica:#9BE28DSouthAmerica:#7FE3D4Oceania:#FFB5D7
+Marcadores
+Componente:
+&lt;MapMarker /&gt;
+Estados:
+Default:size: 18Hover:size: 24Selected:size: 32
+Popup País
+&lt;CountryPopup /&gt;
+Estrutura:
+FlagCountry NameStatusProjectsCommunitiesButton
+Exemplo:
+PortugalPAÍS ATIVO1.284 Projetos532.760 Cidadãos[ Explorar Portugal ]
+Navegação
+World→ PortugalPortugal→ Smart AlgarveSmart Algarve→ FaroFaro→ Estoi
+Estatísticas Globais
+Componente:
+&lt;GlobalStats /&gt;
+Cards:
+Países AtivosProjetos AtivosCidadãos AtivosParceiros
+Estrutura do Card
+Height:100pxRadius:20pxBackground:whiteShadow:sm
+Países em Destaque
+&lt;CountryCards /&gt;
+Card:
+FlagCountryProjectsCommunitiesGrowthButton
+O que pode fazer na VILA
+Grid:
+columns: 5
+Cards:
+Descobrir ProjetosParticiparAcompanhar IndicadoresPartilhar IdeiasLigar-se Globalmente
+Modo Responsivo
+Desktop
+≥ 1440px
+Tablet
+768px - 1439px
+Mobile
+≤ 767px
+Estrutura de Dados
+Country {  id  name  iso  flag  projects  communities  active  geometry}
+Hierarquia Territorial
+CountryRegionTerritoryMunicipalityParish
+Exemplo:
+Portugal└── Smart Algarve      └── Faro            └── Estoi
+Animações
+Duration:300msEasing:ease-in-out
+Hover:
+Scale:1.03
+Cards:
+Shadow:lg
+Performance
+Lazy Load:
+Map
+SSR:
+Enabled
+Image Optimization:
+Next Image
+Caching:
+Supabase Edge
+Resultado Final Esperado
+O programador deve reproduzir exatamente:
+Sidebar fixaHeader minimalistaMapa Mundial Flat InterativoPopup territorialEstatísticas globaisPaíses em destaqueNavegação territorialDesign institucional premiumEstética:Apple + Airbnb + Notion + Arc Browser

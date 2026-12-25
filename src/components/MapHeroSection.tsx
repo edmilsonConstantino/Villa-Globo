@@ -4,7 +4,7 @@ import { CountryData } from '../types';
 import { WorldMap } from './WorldMap';
 
 interface MapHeroSectionProps {
-  selectedCountry: CountryData;
+  selectedCountry: CountryData | null;
   onSelectCountry: (country: CountryData) => void;
   onExploreWorld: () => void;
   onWatchTour: () => void;

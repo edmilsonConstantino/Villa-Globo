@@ -29,7 +29,7 @@ import {
   Check,
   Filter,
 } from 'lucide-react';
-import { COUNTRIES_DATA } from '../../data/countriesData';
+import { useCountryList } from '../../lib/countryList';
 
 interface TerritoriosTabProps {
   onNavigateToTab?: (tabId: string) => void;
@@ -248,6 +248,11 @@ export const TerritoriosTab: React.FC<TerritoriosTabProps> = ({ onNavigateToTab 
   const [novoTipo, setNovoTipo] = useState<'ativo' | 'interesse' | 'principal'>('ativo');
   const [novoPais, setNovoPais] = useState('Portugal');
   const [novaRegiao, setNovaRegiao] = useState('Centro');
+  // Lista de países para o formulário, vinda da API.
+  const countryList = useCountryList();
+  const paisesOptions = (countryList ?? [])
+    .map((country) => ({ name: country.name, flag: country.flag }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt'));
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -1497,7 +1502,7 @@ export const TerritoriosTab: React.FC<TerritoriosTabProps> = ({ onNavigateToTab 
           MODAIS INTERATIVOS
       ========================================================================= */}
 
-      {/* 1. Modal Adicionar Novo Território com Integração a COUNTRIES_DATA */}
+      {/* 1. Modal Adicionar Novo Território com países da API */}
       {isAddModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
           <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-4 border border-slate-200 dark:border-slate-700 max-h-[90vh] overflow-y-auto">
@@ -1566,12 +1571,15 @@ export const TerritoriosTab: React.FC<TerritoriosTabProps> = ({ onNavigateToTab 
                     onChange={(e) => setNovoPais(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 focus:outline-hidden focus:border-[#1455AC] text-slate-800 dark:text-slate-100 text-xs cursor-pointer bg-white dark:bg-slate-800"
                   >
-                    <option value="Portugal">Portugal 🇵🇹</option>
-                    <option value="Espanha">Espanha 🇪🇸</option>
-                    <option value="Brasil">Brasil 🇧🇷</option>
-                    <option value="Cabo Verde">Cabo Verde 🇨🇻</option>
-                    <option value="Angola">Angola 🇦🇴</option>
-                    <option value="Moçambique">Moçambique 🇲🇿</option>
+                    {paisesOptions.length === 0 ? (
+                      <option value="Portugal">A carregar países...</option>
+                    ) : (
+                      paisesOptions.map((pais) => (
+                        <option key={pais.name} value={pais.name}>
+                          {pais.name} {pais.flag}
+                        </option>
+                      ))
+                    )}
                   </select>
                 </div>
 

@@ -6,7 +6,6 @@ import { DemoUser } from '../data/demoUsers';
 export interface AdminLayoutProps {
   currentTab?: string;
   currentUser?: DemoUser;
-  onSelectDemoUser?: (user: DemoUser) => void;
   onSelectTab?: (tabId: string) => void;
   onOpenAuth?: (mode: 'login' | 'register') => void;
   onOpenImpactModal?: () => void;
@@ -31,7 +30,6 @@ const DEFAULT_ADMIN_BREADCRUMB: BreadcrumbItem[] = [
 export const AdminLayout: React.FC<AdminLayoutProps> = ({
   currentTab = 'painel-gestao',
   currentUser,
-  onSelectDemoUser,
   onSelectTab = (_tabId: string) => {},
   onOpenAuth = () => {},
   onOpenImpactModal = () => {},
@@ -69,7 +67,8 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
         {showTopbar && (
           <Topbar
             currentUser={currentUser}
-            onSelectDemoUser={onSelectDemoUser}
+            isLoggedIn={isLoggedIn}
+            onLogout={onLogout}
             userName={currentUser?.name}
             userAvatarUrl={currentUser?.avatarUrl}
             searchPlaceholder={searchPlaceholder}

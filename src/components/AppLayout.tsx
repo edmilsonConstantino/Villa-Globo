@@ -6,7 +6,6 @@ import { DemoUser } from '../data/demoUsers';
 export interface AppLayoutProps {
   currentTab?: string;
   currentUser?: DemoUser;
-  onSelectDemoUser?: (user: DemoUser) => void;
   onSelectTab?: (tabId: string) => void;
   onOpenAuth?: (mode: 'login' | 'register') => void;
   onOpenImpactModal?: () => void;
@@ -26,7 +25,6 @@ export interface AppLayoutProps {
 export const AppLayout: React.FC<AppLayoutProps> = ({
   currentTab = 'noticias',
   currentUser,
-  onSelectDemoUser,
   onSelectTab = () => {},
   onOpenAuth = () => {},
   onOpenImpactModal = () => {},
@@ -64,7 +62,8 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
         {showTopbar && (
           <Topbar
             currentUser={currentUser}
-            onSelectDemoUser={onSelectDemoUser}
+            isLoggedIn={isLoggedIn}
+            onLogout={onLogout}
             userName={currentUser?.name}
             userAvatarUrl={currentUser?.avatarUrl}
             searchPlaceholder={searchPlaceholder}

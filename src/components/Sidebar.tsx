@@ -4,6 +4,7 @@ import {
   Compass,
   Film,
   Calendar,
+  MessageSquareMore,
   Users,
   Sparkles,
   Leaf,
@@ -26,6 +27,7 @@ import {
 import { Logo } from './Logo';
 import { DemoUser } from '../data/demoUsers';
 import { useTheme } from '../contexts/ThemeContext';
+import { sectionForTab } from '../router/routes';
 
 export interface SidebarProps {
   currentTab: string;
@@ -123,6 +125,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
       icon: <Calendar className="w-4 h-4" strokeWidth={2.2} />,
     },
     {
+      id: 'consultas',
+      label: 'Consultas Públicas',
+      icon: <MessageSquareMore className="w-4 h-4" strokeWidth={2.2} />,
+    },
+    {
       id: 'comunidade',
       label: 'Comunidade Global',
       icon: <Users className="w-4 h-4" strokeWidth={2.2} />,
@@ -204,40 +211,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           id="sidebar-nav-container"
         >
           {navItems.map((item) => {
-            const isActive =
-              currentTab === item.id ||
-              (item.id === 'inicio' && (currentTab === 'home' || currentTab === '')) ||
-              (item.id === 'movimento' &&
-                (currentTab === 'noticias' || currentTab === 'mundo-em-movimento')) ||
-              (item.id === 'comunidade' &&
-                (currentTab === 'comunidade-global' ||
-                  currentTab === 'ambiente' ||
-                  currentTab === 'educacao' ||
-                  currentTab === 'direitos-humanos' ||
-                  currentTab === 'cultura' ||
-                  currentTab === 'criar-comunidade' ||
-                  currentTab === 'explorar-comunidade')) ||
-              (item.id === 'impacto' &&
-                (currentTab === 'impacto' ||
-                  currentTab === 'impacto-global' ||
-                  currentTab === 'impacto-global-plataforma' ||
-                  currentTab === 'gestao-impacto' ||
-                  currentTab === 'impacto-plataforma' ||
-                  currentTab === 'saude' ||
-                  currentTab === 'tecnologia' ||
-                  currentTab === 'empreendedorismo' ||
-                  currentTab === 'direitos-humanos' ||
-                  currentTab === 'impacto-cultura' ||
-                  currentTab === 'cultura-impacto')) ||
-              (item.id === 'sobre' && (currentTab === 'sobre' || currentTab === 'sobre-a-vila')) ||
-              (item.id === 'definicoes' &&
-                (currentTab === 'preferencias' ||
-                  currentTab === 'settings' ||
-                  currentTab === 'configuracoes' ||
-                  currentTab === 'privacidade' ||
-                  currentTab === 'seguranca' ||
-                  currentTab === 'contas' ||
-                  currentTab === 'integracoes'));
+            const isActive = sectionForTab(currentTab) === item.id;
 
             return (
               <button

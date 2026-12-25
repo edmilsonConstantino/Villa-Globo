@@ -4,20 +4,19 @@ import {
   ArrowLeft,
   UserCheck,
   Shield,
-  ChevronRight,
   Globe,
-  Users,
+  LogIn,
   Sparkles,
 } from 'lucide-react';
-import { DemoUser, DEMO_USERS } from '../data/demoUsers';
+import { DemoUser } from '../data/demoUsers';
 import { BreadcrumbItem } from './Topbar';
 
 interface AdminRestrictedAccessViewProps {
-  currentUser: DemoUser;
+  currentUser?: DemoUser;
   attemptedRoute?: string;
   onBackToHome: () => void;
   onNavigateToTab?: (tabId: string) => void;
-  onSwitchToAdmin?: (adminUser: DemoUser) => void;
+  onLogin?: () => void;
   onBreadcrumbChange?: (items: BreadcrumbItem[]) => void;
 }
 
@@ -26,7 +25,7 @@ export const AdminRestrictedAccessView: React.FC<AdminRestrictedAccessViewProps>
   attemptedRoute = 'painel-gestao',
   onBackToHome,
   onNavigateToTab,
-  onSwitchToAdmin,
+  onLogin,
   onBreadcrumbChange,
 }) => {
   const onBackToHomeRef = React.useRef(onBackToHome);
@@ -42,9 +41,6 @@ export const AdminRestrictedAccessView: React.FC<AdminRestrictedAccessViewProps>
       { label: 'Acesso Restrito' },
     ]);
   }, []);
-
-  // Filtra administradores disponíveis no mock para facilitar a validação
-  const adminUsers = DEMO_USERS.filter((u) => u.isAdmin);
 
   const getRouteFriendlyName = (route: string) => {
     switch (route) {
@@ -113,29 +109,37 @@ export const AdminRestrictedAccessView: React.FC<AdminRestrictedAccessViewProps>
           {/* Cartão de Perfil Atual Ativo */}
           <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-left flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 font-sans shadow-2xs">
             <div className="flex items-center gap-3 min-w-0 font-sans">
-              <img
-                src={currentUser.avatarUrl}
-                alt={currentUser.name}
-                className="w-10 h-10 rounded-full object-cover border border-white shadow-2xs shrink-0"
-              />
+              {currentUser ? (
+                <img
+                  src={currentUser.avatarUrl}
+                  alt={currentUser.name}
+                  className="w-10 h-10 rounded-full object-cover border border-white shadow-2xs shrink-0"
+                />
+              ) : (
+                <div className="w-10 h-10 rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center shrink-0">
+                  <UserCheck className="w-5 h-5 text-slate-500" />
+                </div>
+              )}
               <div className="min-w-0 font-sans">
                 <div className="flex items-center gap-2 flex-wrap font-sans">
                   <span className="text-sm font-bold text-slate-900 dark:text-slate-50 truncate font-sans">
-                    {currentUser.name}
+                    {currentUser?.name ?? 'Visitante'}
                   </span>
                   <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 font-sans">
-                    {currentUser.roleLabel}
+                    {currentUser?.roleLabel ?? 'Sem sessão'}
                   </span>
                 </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5 font-sans">
-                  {currentUser.email} • {currentUser.location}
+                  {currentUser
+                    ? `${currentUser.email} • ${currentUser.location}`
+                    : 'Entra com uma conta de gestor para abrir esta área.'}
                 </p>
               </div>
             </div>
 
             <div className="shrink-0 text-right sm:border-l sm:border-slate-200 sm:pl-3 font-sans">
               <span className="text-[10px] font-bold text-amber-800 bg-amber-100 border border-amber-200 dark:border-amber-500/20 px-2 py-0.5 rounded-full inline-block font-sans">
-                Sem privilégios admin
+                {currentUser ? 'Sem privilégios admin' : 'Precisas de entrar'}
               </span>
             </div>
           </div>
@@ -166,54 +170,33 @@ export const AdminRestrictedAccessView: React.FC<AdminRestrictedAccessViewProps>
           </div>
         </div>
 
-        {/* Bloco de Ajuda para Demonstração / Teste de Perfis */}
-        {onSwitchToAdmin && adminUsers.length > 0 && (
+        {/* Como abrir esta área */}
+        {onLogin && (
           <div
-            id="admin-guard-demo-helper"
+            id="admin-guard-login-helper"
             className="bg-white dark:bg-slate-800 rounded-xl border border-dashed border-slate-300 p-5 space-y-3 font-sans"
           >
-            <div className="flex items-center justify-between font-sans">
-              <div className="flex items-center gap-2 font-sans">
-                <Sparkles className="w-4 h-4 text-[#1455AC]" />
-                <span className="text-xs font-bold text-slate-900 dark:text-slate-50 font-sans uppercase tracking-wider">
-                  Testar com perfil de Administrador (Modo Demo)
-                </span>
-              </div>
-              <span className="text-[10px] text-slate-400 dark:text-slate-500 font-medium font-sans">
-                {adminUsers.length} administradores disponíveis
+            <div className="flex items-center gap-2 font-sans">
+              <Sparkles className="w-4 h-4 text-[#1455AC]" />
+              <span className="text-xs font-bold text-slate-900 dark:text-slate-50 font-sans uppercase tracking-wider">
+                Entrar com conta de gestor
               </span>
             </div>
 
             <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed font-sans">
-              Para validar e inspecionar os ecrãs do Painel de Gestão, selecione um dos utilizadores administradores abaixo:
+              O Painel de Gestão usa a sessão real da conta. Entra com uma conta de gestor
+              {' '}(por exemplo <strong className="font-semibold">gestor@vila.demo</strong>, palavra-passe{' '}
+              <strong className="font-semibold">vila2026</strong>) para abrir esta área.
             </p>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 font-sans">
-              {adminUsers.map((admin) => (
-                <button
-                  key={admin.id}
-                  type="button"
-                  id={`btn-switch-to-${admin.id}`}
-                  onClick={() => onSwitchToAdmin(admin)}
-                  className="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-blue-300 hover:bg-blue-50/60 text-left transition-all group cursor-pointer font-sans"
-                >
-                  <img
-                    src={admin.avatarUrl}
-                    alt={admin.name}
-                    className="w-8 h-8 rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0"
-                  />
-                  <div className="min-w-0 flex-1 font-sans">
-                    <div className="text-xs font-bold text-slate-900 dark:text-slate-50 group-hover:text-[#1455AC] truncate font-sans">
-                      {admin.name}
-                    </div>
-                    <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate font-sans">
-                      {admin.roleLabel}
-                    </div>
-                  </div>
-                  <ChevronRight className="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:text-[#1455AC] shrink-0 transition-transform group-hover:translate-x-0.5" />
-                </button>
-              ))}
-            </div>
+            <button
+              type="button"
+              onClick={onLogin}
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#1455AC] hover:bg-[#11468F] text-white text-xs font-bold transition-all shadow-xs cursor-pointer font-sans"
+            >
+              <LogIn className="w-4 h-4" />
+              Entrar na VILA
+            </button>
           </div>
         )}
       </div>

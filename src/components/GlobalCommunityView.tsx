@@ -21,6 +21,7 @@ export interface GlobalCommunityViewProps {
   onExploreWorld?: () => void;
   onExploreMap?: () => void;
   onOpenCreateCommunityModal?: () => void;
+  canModerate?: boolean;
   onBreadcrumbChange?: (items: BreadcrumbItem[]) => void;
 }
 
@@ -33,6 +34,7 @@ export const GlobalCommunityView: React.FC<GlobalCommunityViewProps> = ({
   onExploreWorld,
   onExploreMap,
   onOpenCreateCommunityModal,
+  canModerate = false,
   onBreadcrumbChange,
 }) => {
   const [currentSubView, setCurrentSubView] = useState<'official' | 'explorar' | 'explorar-comunidade' | 'ambiente' | 'educacao' | 'direitos-humanos' | 'cultura' | 'saude' | 'tecnologia' | 'empreendedorismo' | 'criar-comunidade' | 'mais'>(initialSubView);
@@ -156,6 +158,7 @@ export const GlobalCommunityView: React.FC<GlobalCommunityViewProps> = ({
         onOpenAiAssistant={onOpenAiAssistant}
         onOpenMobileMenu={onOpenMobileMenu}
         onOpenCreateCommunity={handleOpenCreateCommunity}
+        canModerate={canModerate}
       />
     );
   }
